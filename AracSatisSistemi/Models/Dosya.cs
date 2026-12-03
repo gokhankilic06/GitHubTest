@@ -152,10 +152,19 @@ namespace AracSatisSistemi.Models
             PazarlikBekliyor,
             Madde6183_86Bekliyor,
             AliciyaTerkBekliyor,
+            // Pazarlık'ta (hiç alıcı çıkmama senaryosunda) 6 ay 15 gün (195 gün) boyunca
+            // sınırsız yeniden deneme yapılabilir; bu süre ilk pazarlık denemesinden itibaren
+            // dolduğu hâlde hâlâ alıcı yoksa araç artık pazarlıkta tutulmaz, vergi dairesine
+            // iade edilmek üzere bu aşamaya düşer (bkz. PazarlikIadeSonTarihi, IptalIadeController.VergiDairesineIade).
+            VergiDairesineIadeBekliyor,
             // Hem Pazarlık hem (modellenmemiş bir yol yüzünden) başka aşama kalmadığında;
             // pratikte oluşması beklenmez ama güvenlik amaçlı bir "dur" durumu olarak tutulur.
             SurecTamamlandi
         }
+
+        // Pazarlık'ta "Alıcı Çıkmadı" olarak girilmiş TÜM denemeler arasında en son girileni -
+        // Asama ve PazarlikIadeSonTarihi hesaplarının üzerine kurulduğu tek kaynak.
+        private Satis? SonKayit(SatisTuru tur) => Satislar.Where(s => s.SatisTuru == tur).OrderByDescending(s => s.Id).FirstOrDefault();
 
         // Aktif bir dosyanın süreçte tam olarak hangi aşamada olduğunu belirler. İki temel dal
         // vardır: (1) bir aşamada HİÇ alıcı çıkmazsa ("Alıcı Çıkmadı") bir sonraki PLANLI
@@ -193,16 +202,29 @@ namespace AracSatisSistemi.Models
                 if (ikinci.SatisSonucu == SatisSonucu.AliciCikmadi)
                 {
                     // Her iki planlı ihalede de hiç alıcı çıkmadı - gerçek "satılamadı", Pazarlık'a girilir.
-                    var pazarlik = Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.Pazarlik);
+                    // Pazarlık'ta (1./2. Satış'ın aksine) birden fazla deneme yapılabildiğinden en
+                    // SON girilen pazarlık denemesi esas alınır.
+                    var pazarlik = SonKayit(SatisTuru.Pazarlik);
                     if (pazarlik == null) return SurecAsamasi.PazarlikBekliyor;
 
-                    // Pazarlık'ta da (ister hiç alıcı çıkmasın, ister alıcı çıkıp işlemini
-                    // tamamlamasın) son çare olarak 6183 sayılı Kanun Md. 85/86 uyarınca
-                    // 6183/86 Tek Satış denenir; o da sonuçsuz kalırsa Alıcıya Terk'e gidilir.
-                    if (pazarlik.SatisSonucu == SatisSonucu.AliciCikmadi || pazarlik.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
+                    if (pazarlik.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
                     {
+                        // Pazarlıkta alıcı ÇIKIP işlemini tamamlamazsa, son çare olarak 6183
+                        // sayılı Kanun Md. 85/86 uyarınca 6183/86 Tek Satış denenir.
                         var tek = Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.Madde6183_86);
                         return tek == null ? SurecAsamasi.Madde6183_86Bekliyor : SurecAsamasi.AliciyaTerkBekliyor;
+                    }
+
+                    if (pazarlik.SatisSonucu == SatisSonucu.AliciCikmadi)
+                    {
+                        // Pazarlıkta HİÇ alıcı çıkmazsa (6183/86 burada uygulanmaz): ilk pazarlık
+                        // denemesinden itibaren 6 ay 15 gün boyunca sınırsız yeniden deneme
+                        // yapılabilir; süre dolduğunda hâlâ alıcı yoksa araç vergi dairesine
+                        // iade edilmek üzere bekler (bkz. PazarlikIadeSonTarihi).
+                        var sonTarih = PazarlikIadeSonTarihi;
+                        return sonTarih.HasValue && DateTime.Today > sonTarih.Value
+                            ? SurecAsamasi.VergiDairesineIadeBekliyor
+                            : SurecAsamasi.PazarlikBekliyor;
                     }
 
                     return SurecAsamasi.SurecTamamlandi; // pazarlik == Satildi ise bu noktaya hiç gelinmez (Durum=Satildi olur)
@@ -239,11 +261,28 @@ namespace AracSatisSistemi.Models
                 var siralama = new[] { SatisTuru.Madde6183_86, SatisTuru.Pazarlik, SatisTuru.IkinciSatis, SatisTuru.BirinciSatis };
                 foreach (var tur in siralama)
                 {
-                    var kayit = Satislar.FirstOrDefault(s => s.SatisTuru == tur);
+                    // Pazarlık'ta birden fazla deneme olabileceğinden (bkz. SonKayit) en son
+                    // girilen kayıt esas alınır - ilk denemelerin hepsi "Alıcı Çıkmadı" olup asıl
+                    // belirleyici (ör. işlem yapmayan alıcı) en sonda girilmiş olabilir.
+                    var kayit = SonKayit(tur);
                     if (kayit != null && (kayit.SatisSonucu == SatisSonucu.AliciIslemYapmadi || kayit.SatisSonucu == SatisSonucu.AliciCikmadi))
                         return kayit;
                 }
                 return null;
+            }
+        }
+
+        // Pazarlık'ta HİÇ alıcı çıkmadığı senaryoda, ilk pazarlık denemesinden itibaren 6 ay 15
+        // gün (195 gün) sonraki son tarih - bu tarih geçtiğinde hâlâ alıcı yoksa araç vergi
+        // dairesine iade edilmek üzere bekler (bkz. Asama, VergiDairesineIadeBekliyor).
+        // Hiç pazarlık denemesi girilmemişse null döner.
+        [NotMapped]
+        public DateTime? PazarlikIadeSonTarihi
+        {
+            get
+            {
+                var ilkPazarlik = Satislar.Where(s => s.SatisTuru == SatisTuru.Pazarlik).OrderBy(s => s.Id).FirstOrDefault();
+                return ilkPazarlik?.SatisTarihi.AddMonths(6).AddDays(15);
             }
         }
 
@@ -261,7 +300,8 @@ namespace AracSatisSistemi.Models
                 Satis? islemYapmayan = null;
                 foreach (var tur in siralama)
                 {
-                    var kayit = Satislar.FirstOrDefault(s => s.SatisTuru == tur);
+                    // Pazarlık'ta birden fazla deneme olabileceğinden en son girilen esas alınır.
+                    var kayit = SonKayit(tur);
                     if (kayit == null) break;
 
                     if (kayit.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
@@ -297,6 +337,7 @@ namespace AracSatisSistemi.Models
                 return Asama switch
                 {
                     SurecAsamasi.AliciyaTerkBekliyor => "bg-danger",
+                    SurecAsamasi.VergiDairesineIadeBekliyor => "bg-danger",
                     SurecAsamasi.PazarlikBekliyor => "bg-warning text-dark",
                     SurecAsamasi.Madde6183_86Bekliyor => "bg-warning text-dark",
                     _ => "bg-info text-dark"
@@ -323,6 +364,7 @@ namespace AracSatisSistemi.Models
                     SurecAsamasi.PazarlikBekliyor => "Pazarlık Bekliyor",
                     SurecAsamasi.Madde6183_86Bekliyor => "6183/86 Bekliyor (Tek Satış)",
                     SurecAsamasi.AliciyaTerkBekliyor => "Alıcıya Terk Bekliyor",
+                    SurecAsamasi.VergiDairesineIadeBekliyor => "Vergi Dairesine İade Bekliyor",
                     _ => "Süreç Tamamlandı (Satılamadı)"
                 };
             }
