@@ -221,7 +221,7 @@
             let gunSayisi = 0;
             if (girisInput) {
                 const giris = new Date(girisInput);
-                gunSayisi = Math.max(Math.round((satisTarihi - giris) / (1000 * 60 * 60 * 24)), 0);
+                gunSayisi = Math.max(Math.round((satisTarihi - giris) / (1000 * 60 * 60 * 24)) + 1, 0);
             }
             let otoparkUcretiHam;
             if (gunSayisi <= ALTI_AY_GUN) {
