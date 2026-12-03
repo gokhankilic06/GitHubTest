@@ -245,10 +245,19 @@ a .card:hover, .card.menu-card:hover {
     border-radius: .5rem;
 }
 
+/* Tarayıcının kendi yazdırma işlevi (Ctrl+P / Dosya > Yazdır) ile doğrudan yazdırılan
+   her sayfa için: varsayılan A4 sayfa boşluğu küçültülüp kart/boşluklar sıkılaştırılarak
+   içerik mümkün olduğunca az sayfaya sığdırılır - "Yazdır" özel butonu olmayan ekranlar
+   (ör. Alıcı Ödeme Bilgileri formu) doğrudan yazdırıldığında da makul görünsün diye. */
+@page { size: A4; margin: 10mm; }
 @media print {
-    nav, footer, .btn, .no-print { display: none !important; }
+    nav, footer, .btn, .no-print, .form-text { display: none !important; }
     body { background: #fff !important; }
-    .card { box-shadow: none !important; border: 1px solid #ddd !important; }
+    .card { box-shadow: none !important; border: 1px solid #ddd !important; padding: .5rem !important; margin-bottom: .5rem !important; }
+    .card.mt-3, .card.mb-3 { margin-top: .5rem !important; }
+    .row.g-3 { row-gap: .25rem !important; }
+    .form-label { margin-bottom: .1rem !important; font-size: .8rem !important; }
+    .form-control, .form-select { padding: .2rem .4rem !important; font-size: .85rem !important; min-height: 0 !important; }
 }
 
 /* İhale Tutanağı, Dosya Detayı/Satış Detayları gibi yazdırılan/PDF'e aktarılan
