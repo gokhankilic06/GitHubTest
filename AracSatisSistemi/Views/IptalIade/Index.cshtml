@@ -9,7 +9,7 @@
 
 <div class="card p-3 mb-4">
     <div class="form-section-title">Dosya Kapama</div>
-    <p class="text-muted small">Açık (aktif) dosyalardan birini kapatmak için "Dosyayı Kapat" butonuna basın. "Alıcıya Terk Bekliyor" aşamasına ulaşan dosyalarda ayrıca "Alıcıya Terk" butonu görünür (bkz. 6183 sayılı Kanun Md. 85/86).</p>
+    <p class="text-muted small">Açık (aktif) dosyalardan birini kapatmak için "Dosyayı Kapat" butonuna basın. "Alıcıya Terk Bekliyor" aşamasına ulaşan dosyalarda ayrıca "Alıcıya Terk" butonu (bkz. 6183 sayılı Kanun Md. 85/86), Pazarlık'ta 6 ay 15 gün alıcı çıkmayan dosyalarda ise "Vergi Dairesine İade" butonu görünür.</p>
     <div class="table-responsive">
         <table class="table table-striped table-bordered align-middle">
             <thead class="table-light">
@@ -26,6 +26,7 @@
                 @foreach (var d in aktifDosyalar)
                 {
                     var terkBekliyor = d.Asama == Dosya.SurecAsamasi.AliciyaTerkBekliyor;
+                    var vergiDairesineIadeBekliyor = d.Asama == Dosya.SurecAsamasi.VergiDairesineIadeBekliyor;
                     <tr>
                         <td>@d.DosyaNo</td>
                         <td>@d.Plaka</td>
@@ -44,6 +45,12 @@
                             {
                                 <a class="btn btn-sm btn-danger" asp-action="AliciyaTerk" asp-route-dosyaId="@d.Id">
                                     <i class="bi bi-exclamation-octagon"></i> Alıcıya Terk
+                                </a>
+                            }
+                            @if (vergiDairesineIadeBekliyor)
+                            {
+                                <a class="btn btn-sm btn-danger" asp-action="VergiDairesineIade" asp-route-dosyaId="@d.Id">
+                                    <i class="bi bi-building-dash"></i> Vergi Dairesine İade
                                 </a>
                             }
                         </td>

@@ -1,0 +1,52 @@
+@model IptalIade
+@{
+    ViewData["Title"] = "Vergi Dairesine İade";
+    var dosya = (Dosya)ViewBag.Dosya;
+}
+<h3>Vergi Dairesine İade - Dosya No: @dosya.DosyaNo</h3>
+<p class="text-muted">
+    Pazarlık'ta ilk denemeden (@dosya.Satislar.Where(s => s.SatisTuru == SatisTuru.Pazarlik).OrderBy(s => s.Id).FirstOrDefault()?.SatisTarihi.ToString("dd.MM.yyyy"))
+    itibaren 6 ay 15 gün (@dosya.PazarlikIadeSonTarihi?.ToString("dd.MM.yyyy") tarihine kadar) geçtiği hâlde alıcı çıkmadığından,
+    6183 sayılı Kanun gereği araç vergi dairesine iade edilir.
+</p>
+
+<div class="card p-3 mb-3">
+    <div class="form-section-title">Dosya Özeti</div>
+    <div class="row g-3">
+        <div class="col-md-3"><strong>Dosya No:</strong> @dosya.DosyaNo</div>
+        <div class="col-md-3"><strong>Plaka:</strong> @dosya.Plaka</div>
+        <div class="col-md-3"><strong>Borçlu:</strong> @dosya.AdiSoyadiUnvani</div>
+        <div class="col-md-3"><strong>Vergi Dairesi:</strong> @dosya.VergiDairesiAdi</div>
+    </div>
+</div>
+
+<form asp-action="VergiDairesineIade" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="DosyaId" value="@dosya.Id" />
+
+    <div class="form-section-title">İade Bilgileri</div>
+    <div class="row g-3">
+        <div class="col-md-3"><label class="form-label" asp-for="IadeYaziTarihi"></label><input class="form-control" asp-for="IadeYaziTarihi" type="date" /></div>
+        <div class="col-md-3"><label class="form-label" asp-for="IadeYaziSayisi"></label><input class="form-control" asp-for="IadeYaziSayisi" /></div>
+        <div class="col-md-3">
+            <label class="form-label" asp-for="IadeTutari"></label>
+            <div class="input-group">
+                <input class="form-control" asp-for="IadeTutari" type="number" step="0.01" min="0" />
+                <span class="input-group-text">TL</span>
+            </div>
+        </div>
+        <div class="col-md-9"><label class="form-label" asp-for="IadeNedeni"></label><textarea class="form-control" asp-for="IadeNedeni" rows="2"></textarea></div>
+    </div>
+
+    <div class="alert alert-warning mt-3">
+        Bu işlem kaydedildiğinde dosya <strong>Pasif</strong> duruma geçecek ve "İade Edildi" olarak işaretlenecektir.
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-danger" onclick="return confirm('@dosya.DosyaNo nolu dosyayı Vergi Dairesine İade olarak kaydetmek istediğinizden emin misiniz?');">
+            <i class="bi bi-building-dash"></i> Vergi Dairesine İade İşlemini Kaydet
+        </button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+    </div>
+</form>

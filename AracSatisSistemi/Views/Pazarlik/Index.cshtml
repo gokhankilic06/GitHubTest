@@ -55,7 +55,13 @@
                 {
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" name="dosyaIdleri" value="@d.Id" id="pzd_@d.Id" />
-                        <label class="form-check-label" for="pzd_@d.Id">@d.DosyaNo - @d.Plaka - @d.AdiSoyadiUnvani</label>
+                        <label class="form-check-label" for="pzd_@d.Id">
+                            @d.DosyaNo - @d.Plaka - @d.AdiSoyadiUnvani
+                            @if (d.PazarlikIadeSonTarihi.HasValue)
+                            {
+                                <span class="text-muted small">(vergi dairesine iade son tarihi: @d.PazarlikIadeSonTarihi.Value.ToString("dd.MM.yyyy"))</span>
+                            }
+                        </label>
                     </div>
                 }
                 @if (!pazarlikBekleyenDosyalar.Any())

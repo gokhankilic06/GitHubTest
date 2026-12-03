@@ -25,7 +25,11 @@ namespace AracSatisSistemi.Controllers
         // girilmeye uygun olup olmadığını kontrol eder.
         private static bool TurGecerliMi(Dosya dosya, SatisTuru tur)
         {
-            if (dosya.Satislar.Any(s => s.SatisTuru == tur)) return false;
+            // Pazarlık, 1./2. Satış'ın aksine tek seferlik değildir: alıcı çıkmadığı sürece 6 ay
+            // 15 günlük süre dolana kadar sınırsız sayıda yeniden denenebilir (bkz. Dosya.Asama,
+            // PazarlikIadeSonTarihi) - bu yüzden daha önce bir Pazarlık kaydı girilmiş olması tek
+            // başına engel değildir; belirleyici olan hâlâ Asama == PazarlikBekliyor olmasıdır.
+            if (tur != SatisTuru.Pazarlik && dosya.Satislar.Any(s => s.SatisTuru == tur)) return false;
             return BeklenenAsama.TryGetValue(tur, out var beklenen) && dosya.Asama == beklenen;
         }
 

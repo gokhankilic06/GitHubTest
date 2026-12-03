@@ -137,6 +137,64 @@ namespace AracSatisSistemi.Controllers
             return RedirectToAction("Details", "Dosya", new { id = dosya.Id });
         }
 
+        // GET: /IptalIade/VergiDairesineIade?dosyaId=.. - Pazarlık'ta hiç alıcı çıkmadan 6 ay
+        // 15 günlük süre dolan dosyalar için, aracın vergi dairesine iade edilmesi formu.
+        // Yalnızca Dosya.Asama == VergiDairesineIadeBekliyor olduğunda (bkz. Dosya.cs) uygundur.
+        public async Task<IActionResult> VergiDairesineIade(int dosyaId)
+        {
+            var dosya = await _db.Dosyalar
+                .Include(d => d.Satislar)
+                .Include(d => d.IptalIade)
+                .FirstOrDefaultAsync(d => d.Id == dosyaId);
+            if (dosya == null) return NotFound();
+
+            if (dosya.Asama != Dosya.SurecAsamasi.VergiDairesineIadeBekliyor)
+            {
+                TempData["Hata"] = "Bu dosya şu anda \"Vergi Dairesine İade\" işlemi için uygun durumda değil.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            ViewBag.Dosya = dosya;
+
+            var kayit = dosya.IptalIade ?? new IptalIade { DosyaId = dosyaId };
+            kayit.IadeYaziTarihi ??= DateTime.Today;
+            if (string.IsNullOrWhiteSpace(kayit.IadeNedeni))
+            {
+                kayit.IadeNedeni = $"Pazarlık'ta {dosya.PazarlikIadeSonTarihi:dd.MM.yyyy} tarihine kadar (6 ay 15 gün) alıcı çıkmadığından 6183 sayılı Kanun gereği vergi dairesine iade edilmiştir.";
+            }
+
+            return View(kayit);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> VergiDairesineIade(IptalIade form)
+        {
+            var dosya = await _db.Dosyalar.Include(d => d.IptalIade).FirstOrDefaultAsync(d => d.Id == form.DosyaId);
+            if (dosya == null) return NotFound();
+
+            if (dosya.IptalIade == null)
+            {
+                form.SatisIadesiSecildi = true;
+                dosya.IptalIade = form;
+                _db.IptalIadeler.Add(form);
+            }
+            else
+            {
+                var kayit = dosya.IptalIade;
+                kayit.SatisIadesiSecildi = true;
+                kayit.IadeYaziTarihi = form.IadeYaziTarihi;
+                kayit.IadeYaziSayisi = form.IadeYaziSayisi;
+                kayit.IadeNedeni = form.IadeNedeni;
+                kayit.IadeTutari = form.IadeTutari;
+            }
+
+            dosya.Durum = DosyaDurumu.IadeEdildi;
+
+            await _db.SaveChangesAsync();
+            TempData["Basari"] = $"{dosya.DosyaNo} nolu dosya için Vergi Dairesine İade işlemi kaydedildi.";
+            return RedirectToAction("Details", "Dosya", new { id = dosya.Id });
+        }
+
         // POST: /IptalIade/HizliAliciyaTerk - Dosya No girilerek, mevcut satış/aşama
         // durumuna bakılmaksızın doğrudan "Alıcıya Terk" kaydı girilip dosyanın pasife
         // çekilmesi için hızlı/tekil kayıt ekranı (bkz. Views/IptalIade/Index.cshtml).
