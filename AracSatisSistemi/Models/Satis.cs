@@ -73,9 +73,11 @@ namespace AracSatisSistemi.Models
         [Display(Name = "Vade")]
         public DateTime Vade => SatisTarihi.AddDays(3);
 
+        // Giriş günü de otoparkta geçirilen bir gün sayıldığından (gün dahil hesap), iki
+        // tarih arasındaki farka +1 eklenir - aksi halde 1 gün eksik hesaplanırdı.
         [NotMapped]
         public int OtoparkGunSayisi => OtoparkaGirisTarihi.HasValue
-            ? Math.Max((SatisTarihi.Date - OtoparkaGirisTarihi.Value.Date).Days, 0)
+            ? Math.Max((SatisTarihi.Date - OtoparkaGirisTarihi.Value.Date).Days + 1, 0)
             : 0;
 
         // Ekranda / yazdırmada gösterilen Türkçe metinler.
