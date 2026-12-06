@@ -64,7 +64,8 @@ namespace AracSatisSistemi.Controllers
                 KullaniciId = kullanici.Id,
                 KullaniciAdi = kullanici.KullaniciAdi,
                 GirisZamani = simdi,
-                SonAktiviteZamani = simdi
+                SonAktiviteZamani = simdi,
+                IpAdresi = HttpContext.Connection.RemoteIpAddress?.ToString()
             };
             _db.GirisKayitlari.Add(girisKaydi);
             await _db.SaveChangesAsync();

@@ -1,18 +1,28 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using AracSatisSistemi.Models;
 
 namespace AracSatisSistemi.Data
 {
     // Her POST isteğini (sayfa görüntüleme değil, kayıt ekleme/düzenleme/silme gibi
-    // durum değiştiren işlemleri) IslemKayitlari tablosuna yazan genel (global) action
-    // filter - Kullanıcılar (istatistik) sayfasındaki "hangi işlemleri yaptı" listesi
-    // için. Program.cs'te tüm controller'lara otomatik uygulanır (bkz.
+    // durum değiştiren işlemleri) VE her belge/Excel indirme işlemini (sonucu bir
+    // FileResult olan GET istekleri - ör. ExcelYedekIndir, SatisKarariExcelIndir)
+    // IslemKayitlari tablosuna yazan genel (global) action filter - Kullanıcılar
+    // (istatistik) sayfasındaki "hangi işlemleri yaptı" listesi ve genel denetim izi
+    // (audit log) için. Program.cs'te tüm controller'lara otomatik uygulanır (bkz.
     // AddControllersWithViews). Giriş/Kayıt Ol/Çıkış ayrıca GirisKaydi ile takip
-    // edildiğinden burada tekrar loglanmaz.
+    // edildiğinden burada tekrar loglanmaz. İndirme işlemleri tek tek işaretlenmek
+    // yerine sonuç tipinden (FileResult) otomatik tespit edilir - yeni bir indirme
+    // action'ı eklendiğinde ayrıca burada bir şey güncellemeye gerek kalmaz.
     public class IslemKaydiFiltresi : IAsyncActionFilter
     {
         private readonly AppDbContext _db;
-        public IslemKaydiFiltresi(AppDbContext db) => _db = db;
+        private readonly DegisiklikTamponu _degisiklikTamponu;
+        public IslemKaydiFiltresi(AppDbContext db, DegisiklikTamponu degisiklikTamponu)
+        {
+            _db = db;
+            _degisiklikTamponu = degisiklikTamponu;
+        }
 
         private static readonly HashSet<string> HaricTutulanlar = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -46,14 +56,34 @@ namespace AracSatisSistemi.Data
             ["Ayarlar/KullaniciSil"] = "Kullanıcı sildi",
             ["Ayarlar/KullaniciSifreSifirla"] = "Bir kullanıcının şifresini sıfırladı",
             ["Ayarlar/DavetKoduGuncelle"] = "Davet kodunu güncelledi",
+            ["Ayarlar/ExcelYedekIndir"] = "Excel veri yedeğini indirdi",
+            ["Ayarlar/VeritabaniYedekIndir"] = "SQLite veritabanı dosyasını indirdi",
+            ["Ayarlar/AccessYedekOlustur"] = "Access (.accdb) yedek dosyasını indirdi",
+            ["Dosya/ExcelIndir"] = "Dosya detayını Excel'e aktardı",
+            ["Dosya/IhaleTutanagiExcelIndir"] = "İhale Tutanağı'nı Excel'e aktardı",
+            ["Istatistik/ExcelIndir"] = "İstatistik raporunu Excel'e aktardı",
+            ["Listeler/ExcelIndir"] = "Listeler ekranını Excel'e aktardı",
+            ["Satis/ListeExcelIndir"] = "Satış listesini Excel'e aktardı",
+            ["SatisTakvimi/ExcelIndir"] = "Satış takvimini Excel'e aktardı",
+            ["TutanakRapor/ExcelIndir"] = "Tutanak ve Raporlar listesini Excel'e aktardı",
+            ["TutanakRapor/SatisKarariExcelIndir"] = "Satış Kararı'nı Excel'e aktardı",
+            ["TutanakRapor/SorguExcelIndir"] = "Sorgu sonucunu Excel'e aktardı",
+            ["Yazisma/VergiDairesiYazisiIndir"] = "Vergi Dairesi yazısını indirdi",
+            ["Yazisma/UstYaziIndir"] = "Üst yazı belgesini indirdi",
+            ["Yedekleme/Indir"] = "Bir yedek dosyasını indirdi",
         };
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
-            await next();
+            var executedContext = await next();
 
-            if (!string.Equals(context.HttpContext.Request.Method, "POST", StringComparison.OrdinalIgnoreCase)) return;
             if (context.HttpContext.User.Identity?.IsAuthenticated != true) return;
+
+            var indirmeMi = executedContext.Result is FileResult;
+            var postMu = string.Equals(context.HttpContext.Request.Method, "POST", StringComparison.OrdinalIgnoreCase);
+            // Sayfa görüntüleme (sade GET) loglanmaz; yalnızca durum değiştiren (POST)
+            // işlemler ve belge/Excel indirme (sonucu FileResult olan) istekler loglanır.
+            if (!postMu && !indirmeMi) return;
 
             var controller = context.RouteData.Values["controller"]?.ToString() ?? "";
             var action = context.RouteData.Values["action"]?.ToString() ?? "";
@@ -65,15 +95,27 @@ namespace AracSatisSistemi.Data
                 .Select(kv => $"{kv.Key}={kv.Value}")
                 .Take(5);
 
+            var aciklama = Aciklamalar.TryGetValue(anahtar, out var bilinenAciklama)
+                ? bilinenAciklama
+                : (indirmeMi && !postMu ? $"{anahtar} ile bir dosya indirdi" : string.Join(", ", detayParcalari));
+
+            // SaveChanges sırasında AppDbContext.DegisiklikleriTopla tarafından tespit edilen
+            // "alan: eski değer -> yeni değer" satırları (varsa) açıklamaya eklenir.
+            if (_degisiklikTamponu.Degisiklikler.Count > 0)
+            {
+                var diffMetni = $"[{string.Join("; ", _degisiklikTamponu.Degisiklikler.Take(15))}]";
+                aciklama = string.IsNullOrWhiteSpace(aciklama) ? diffMetni : $"{aciklama} {diffMetni}";
+                _degisiklikTamponu.Degisiklikler.Clear();
+            }
+
             _db.IslemKayitlari.Add(new IslemKaydi
             {
                 KullaniciAdi = context.HttpContext.User.Identity!.Name ?? "?",
                 Zaman = DateTime.Now,
                 Controller = controller,
                 Action = action,
-                Detay = Aciklamalar.TryGetValue(anahtar, out var aciklama)
-                    ? aciklama
-                    : string.Join(", ", detayParcalari)
+                Detay = aciklama,
+                IpAdresi = context.HttpContext.Connection.RemoteIpAddress?.ToString()
             });
             await _db.SaveChangesAsync();
         }

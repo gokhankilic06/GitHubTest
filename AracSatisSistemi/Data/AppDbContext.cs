@@ -5,7 +5,16 @@ namespace AracSatisSistemi.Data
 {
     public class AppDbContext : DbContext
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+        // Denetim izi (audit log) için: kaydetmeden önce tespit edilen alan değişiklikleri
+        // (bkz. DegisiklikleriTopla) bu isteğe özel tampona yazılır, IslemKaydiFiltresi de
+        // isteğin sonunda okur. Testler/araçlar DbContext'i tamponsuz da kurabilsin diye
+        // opsiyonel (null olabilir).
+        private readonly DegisiklikTamponu? _degisiklikTamponu;
+
+        public AppDbContext(DbContextOptions<AppDbContext> options, DegisiklikTamponu? degisiklikTamponu = null) : base(options)
+        {
+            _degisiklikTamponu = degisiklikTamponu;
+        }
 
         public DbSet<Dosya> Dosyalar => Set<Dosya>();
         public DbSet<Satis> Satislar => Set<Satis>();
@@ -58,6 +67,63 @@ namespace AracSatisSistemi.Data
             modelBuilder.Entity<Kullanici>()
                 .HasIndex(k => k.KullaniciAdi)
                 .IsUnique();
+        }
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            DegisiklikleriTopla();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            DegisiklikleriTopla();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        // Denetim izinde ham değerleri göstermenin KVKK açısından sakıncalı olacağı alanlar
+        // (TCKN/VKN/şifre hash'i vb.) - bunlarda değişikliğin OLDUĞU belirtilir, değerler değil.
+        private static readonly HashSet<string> HassasAlanlar = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "TCKimlikNumarasi", "VergiKimlikNumarasi", "AliciTCKN", "AliciVKN", "SifreHash", "TerkEdilenKimlikNo"
+        };
+
+        // Kendi kaydı kendini loglayan sonsuz gürültüyü önlemek için denetim tablolarının
+        // kendi değişiklikleri bu mekanizmaya dahil edilmez.
+        private static readonly HashSet<Type> Izlenmeyenler = new() { typeof(IslemKaydi), typeof(GirisKaydi) };
+
+        private void DegisiklikleriTopla()
+        {
+            if (_degisiklikTamponu == null) return;
+
+            ChangeTracker.DetectChanges();
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (Izlenmeyenler.Contains(entry.Entity.GetType())) continue;
+                var adi = entry.Entity.GetType().Name;
+
+                if (entry.State == EntityState.Added)
+                {
+                    _degisiklikTamponu.Degisiklikler.Add($"Yeni {adi} kaydı eklendi");
+                }
+                else if (entry.State == EntityState.Deleted)
+                {
+                    _degisiklikTamponu.Degisiklikler.Add($"{adi} kaydı silindi");
+                }
+                else if (entry.State == EntityState.Modified)
+                {
+                    foreach (var prop in entry.Properties)
+                    {
+                        if (!prop.IsModified || prop.Metadata.Name == "Id") continue;
+                        var alanAdi = prop.Metadata.Name;
+                        var gizliMi = HassasAlanlar.Contains(alanAdi);
+                        var eski = gizliMi ? "(gizli)" : prop.OriginalValue?.ToString() ?? "-";
+                        var yeni = gizliMi ? "(gizli)" : prop.CurrentValue?.ToString() ?? "-";
+                        if (!gizliMi && eski == yeni) continue;
+                        _degisiklikTamponu.Degisiklikler.Add($"{adi}.{alanAdi}: '{eski}' → '{yeni}'");
+                    }
+                }
+            }
         }
     }
 }

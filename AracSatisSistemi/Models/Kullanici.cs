@@ -39,15 +39,20 @@ namespace AracSatisSistemi.Models
         public DateTime SonAktiviteZamani { get; set; }
         public DateTime? CikisZamani { get; set; }
 
+        // Denetim izi (audit) amacıyla - hangi IP'den giriş yapıldığı.
+        public string? IpAdresi { get; set; }
+
         // Oturum süresi: çıkış yapıldıysa giriş-çıkış arası, yapılmadıysa (tarayıcı
         // kapatılmış/zaman aşımına uğramış olabilir) giriş ile bilinen son aktivite arası.
         [System.ComponentModel.DataAnnotations.Schema.NotMapped]
         public TimeSpan Sure => (CikisZamani ?? SonAktiviteZamani) - GirisZamani;
     }
 
-    // Bir kullanıcının yaptığı durum değiştiren (POST) bir işlemin kaydı - Kullanıcılar
-    // (istatistik) sayfasındaki "hangi işlemleri yaptı" listesi için. Sayfa görüntüleme
-    // (GET) kayıt altına alınmaz, sadece ekleme/düzenleme/silme gibi işlemler.
+    // Bir kullanıcının yaptığı durum değiştiren (POST) veya belge/Excel indirme
+    // işleminin kaydı - Kullanıcılar (istatistik) sayfasındaki "hangi işlemleri yaptı"
+    // listesi ve genel denetim izi (audit log) için. Sade sayfa görüntüleme (GET, dosya
+    // indirme hariç) kayıt altına alınmaz. Detay alanı, mümkünse değişen alanların eski
+    // ve yeni değerlerini de içerir (bkz. DegisiklikTamponu, AppDbContext.SaveChanges).
     public class IslemKaydi
     {
         public int Id { get; set; }
@@ -56,5 +61,8 @@ namespace AracSatisSistemi.Models
         public string Controller { get; set; } = string.Empty;
         public string Action { get; set; } = string.Empty;
         public string? Detay { get; set; }
+
+        // Denetim izi (audit) amacıyla - işlemin yapıldığı IP adresi.
+        public string? IpAdresi { get; set; }
     }
 }

@@ -33,6 +33,8 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Denetim izi (audit log) için istek bazlı değişiklik tamponu - bkz. Data/DegisiklikTamponu.cs.
+builder.Services.AddScoped<AracSatisSistemi.Data.DegisiklikTamponu>();
 
 // Giriş güvenliği: çerez tabanlı kimlik doğrulama. "Güncellemeler > Kullanıcılar"
 // ekranından eklenen kullanıcı adı/şifre ile giriş yapılır; şifreler PasswordHasher
@@ -163,6 +165,13 @@ using (var scope = app.Services.CreateScope())
         try { db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Otoparklar"" ADD COLUMN """ + sutun + @""" TEXT NULL;"); }
         catch { /* sütun zaten varsa göz ardı edilir */ }
     }
+
+    // Denetim izi (audit log) genişletmesi: GirisKaydi/IslemKaydi'ye IP adresi alanı
+    // sonradan eklendi; eski veritabanlarında sütun yoksa eklenir.
+    try { db.Database.ExecuteSqlRaw(@"ALTER TABLE ""GirisKayitlari"" ADD COLUMN ""IpAdresi"" TEXT NULL;"); }
+    catch { /* sütun zaten varsa göz ardı edilir */ }
+    try { db.Database.ExecuteSqlRaw(@"ALTER TABLE ""IslemKayitlari"" ADD COLUMN ""IpAdresi"" TEXT NULL;"); }
+    catch { /* sütun zaten varsa göz ardı edilir */ }
 
     // İlk kurulumda hiç kullanıcı yoksa, giriş yapılabilsin diye varsayılan bir "admin"
     // kullanıcısı oluşturulur. Güncellemeler > Kullanıcılar ekranından şifre değiştirilmeli
