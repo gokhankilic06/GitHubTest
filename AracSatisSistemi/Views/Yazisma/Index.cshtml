@@ -57,6 +57,18 @@
             <i class="bi bi-envelope"></i> İç Yazışma
         </a>
         <a class="btn btn-outline-dark" asp-action="UstYaziIndir" asp-route-dosyaNo="@dosya.DosyaNo"><i class="bi bi-file-earmark-word"></i> Üst Yazı</a>
+        @if ((bool)ViewBag.Madde6183TalepUygunMu)
+        {
+            <a class="btn btn-outline-warning" asp-action="Madde6183TarihTalepIndir" asp-route-dosyaNo="@dosya.DosyaNo" title="Dosya 6183/86 Bekliyor aşamasında olduğundan görünür">
+                <i class="bi bi-calendar-event"></i> 6183/86 Tarih Talep Yazısı
+            </a>
+        }
+        @if ((bool)ViewBag.AliciyaTerkVeyaFarkVarMi)
+        {
+            <a class="btn btn-outline-danger" asp-action="AliciyaTerkFarkBildirimIndir" asp-route-dosyaNo="@dosya.DosyaNo" title="Alıcıya Terk edilmiş veya İki İhale Arası Fark oluşmuş dosyalarda görünür">
+                <i class="bi bi-exclamation-octagon"></i> Alıcıya Terk/Fark Bildirimi
+            </a>
+        }
         <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
         <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
         <a class="btn btn-outline-danger ms-auto" asp-controller="Home" asp-action="Index"><i class="bi bi-x-circle"></i> Çıkış</a>

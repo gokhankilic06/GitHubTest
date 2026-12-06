@@ -50,6 +50,11 @@ namespace AracSatisSistemi.Controllers
             ViewBag.OncekiDosyaNo = mevcutIndex > 0 ? tumDosyaNolar[mevcutIndex - 1] : null;
             ViewBag.SonrakiDosyaNo = mevcutIndex >= 0 && mevcutIndex < tumDosyaNolar.Count - 1 ? tumDosyaNolar[mevcutIndex + 1] : null;
 
+            // KEYS Şablon 2/3 butonlarının gösterilip gösterilmeyeceği - bkz.
+            // Madde6183TarihTalepIndir, AliciyaTerkFarkBildirimIndir.
+            ViewBag.Madde6183TalepUygunMu = veri.Dosya.Madde6183_86TalepIcinIlgiliSatis != null;
+            ViewBag.AliciyaTerkVeyaFarkVarMi = (veri.Dosya.IptalIade?.AliciyaTerkSecildi ?? false) || veri.Dosya.IkiIhaleArasiFark != null;
+
             return View();
         }
 
@@ -78,6 +83,49 @@ namespace AracSatisSistemi.Controllers
 
             var belge = YazismaBelgeOlusturucu.UstYaziOlustur(veri.Dosya, veri.Satis, veri.KdvTutari, veri.DvTutari, veri.ToplamTutar, veri.OtoparkTutari);
             var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_UstYazi.docx";
+            return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
+        }
+
+        // KEYS Şablon 2: 6183/86 Tek Satış Tarih Talep Yazısı - yalnızca dosya şu an
+        // "6183/86 Bekliyor" aşamasındaysa (bkz. Dosya.Madde6183_86TalepIcinIlgiliSatis) uygundur.
+        public async Task<IActionResult> Madde6183TarihTalepIndir(string dosyaNo)
+        {
+            var veri = await SatisMaliOzetHesaplayici.Getir(_db, dosyaNo);
+            var ilgiliSatis = veri?.Dosya.Madde6183_86TalepIcinIlgiliSatis;
+            if (veri == null || ilgiliSatis == null)
+            {
+                TempData["Hata"] = $"\"{dosyaNo}\" numaralı dosya şu an 6183/86 Tek Satış tarihi talep etmeye uygun durumda değil.";
+                return RedirectToAction(nameof(Index), new { dosyaNo });
+            }
+
+            var bugun = DateTime.Today;
+            var yillikIhaleTarihleri = await _db.SatisTarihleri
+                .Where(t => t.Tarih >= bugun)
+                .OrderBy(t => t.Tarih)
+                .Select(t => t.Tarih)
+                .Take(5)
+                .ToListAsync();
+
+            var belge = YazismaBelgeOlusturucu.Madde6183TekSatisTarihTalepYazisiOlustur(veri.Dosya, ilgiliSatis, yillikIhaleTarihleri);
+            var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_6183-86_TarihTalebi.docx";
+            return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
+        }
+
+        // KEYS Şablon 3: Alıcıya Terk ve İhale Farkı Bildirim Yazısı - dosya "Alıcıya Terk"
+        // edilmişse ve/veya İki İhale Arası Fark oluşmuşsa uygundur.
+        public async Task<IActionResult> AliciyaTerkFarkBildirimIndir(string dosyaNo)
+        {
+            var veri = await SatisMaliOzetHesaplayici.Getir(_db, dosyaNo);
+            var terkVarMi = veri?.Dosya.IptalIade?.AliciyaTerkSecildi ?? false;
+            var fark = veri?.Dosya.IkiIhaleArasiFark;
+            if (veri == null || (!terkVarMi && fark == null))
+            {
+                TempData["Hata"] = $"\"{dosyaNo}\" numaralı dosya için Alıcıya Terk işlemi veya İki İhale Arası Fark bulunamadı.";
+                return RedirectToAction(nameof(Index), new { dosyaNo });
+            }
+
+            var belge = YazismaBelgeOlusturucu.AliciyaTerkVeFarkBildirimYazisiOlustur(veri.Dosya, veri.Dosya.IptalIade, fark);
+            var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_AliciyaTerkFarkBildirimi.docx";
             return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
         }
 

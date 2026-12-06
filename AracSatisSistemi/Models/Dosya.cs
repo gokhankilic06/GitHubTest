@@ -252,24 +252,33 @@ namespace AracSatisSistemi.Models
         // olduğunu göstermek için en son (öncelik sırasına göre) girilmiş kaydı döner, alıcı
         // alanları boş kalır ve memur gerekirse elle doldurur.
         [NotMapped]
-        public Satis? TerkEdilecekSatis
-        {
-            get
-            {
-                if (Asama != SurecAsamasi.AliciyaTerkBekliyor) return null;
+        public Satis? TerkEdilecekSatis => Asama == SurecAsamasi.AliciyaTerkBekliyor ? SonIlgiliSatisDenemesi() : null;
 
-                var siralama = new[] { SatisTuru.Madde6183_86, SatisTuru.Pazarlik, SatisTuru.IkinciSatis, SatisTuru.BirinciSatis };
-                foreach (var tur in siralama)
-                {
-                    // Pazarlık'ta birden fazla deneme olabileceğinden (bkz. SonKayit) en son
-                    // girilen kayıt esas alınır - ilk denemelerin hepsi "Alıcı Çıkmadı" olup asıl
-                    // belirleyici (ör. işlem yapmayan alıcı) en sonda girilmiş olabilir.
-                    var kayit = SonKayit(tur);
-                    if (kayit != null && (kayit.SatisSonucu == SatisSonucu.AliciIslemYapmadi || kayit.SatisSonucu == SatisSonucu.AliciCikmadi))
-                        return kayit;
-                }
-                return null;
+        // 6183/86 Tek Satış için vergi dairesinden yeni tarih talep edilirken (bkz.
+        // YazismaController, KEYS Şablon 2), bu talebe sebep olan (bir önceki aşamayı
+        // kazanıp işlemini tamamlamayan ya da hiç alıcı çıkmayan) satış denemesi.
+        [NotMapped]
+        public Satis? Madde6183_86TalepIcinIlgiliSatis => Asama == SurecAsamasi.Madde6183_86Bekliyor ? SonIlgiliSatisDenemesi() : null;
+
+        // TerkEdilecekSatis ve Madde6183_86TalepIcinIlgiliSatis'in ortak mantığı: en son
+        // (öncelik sırasına göre) girilmiş, sonuçsuz kalmış (Alıcı İşlem Yapmadı veya Alıcı
+        // Çıkmadı) satış denemesini döner. İki farklı senaryodan gelinebilir: (1) bir aşamayı
+        // KAZANIP işlemini tamamlamayan alıcı yüzünden - formda o alıcının bilgileri otomatik
+        // dolar; (2) o aşamada HİÇ alıcı çıkmaması yüzünden - bu durumda "kazanan" bir alıcı
+        // yoktur, yalnızca hangi satış türünün son deneme olduğu gösterilir.
+        private Satis? SonIlgiliSatisDenemesi()
+        {
+            var siralama = new[] { SatisTuru.Madde6183_86, SatisTuru.Pazarlik, SatisTuru.IkinciSatis, SatisTuru.BirinciSatis };
+            foreach (var tur in siralama)
+            {
+                // Pazarlık'ta birden fazla deneme olabileceğinden (bkz. SonKayit) en son
+                // girilen kayıt esas alınır - ilk denemelerin hepsi "Alıcı Çıkmadı" olup asıl
+                // belirleyici (ör. işlem yapmayan alıcı) en sonda girilmiş olabilir.
+                var kayit = SonKayit(tur);
+                if (kayit != null && (kayit.SatisSonucu == SatisSonucu.AliciIslemYapmadi || kayit.SatisSonucu == SatisSonucu.AliciCikmadi))
+                    return kayit;
             }
+            return null;
         }
 
         // Pazarlık'ta HİÇ alıcı çıkmadığı senaryoda, ilk pazarlık denemesinden itibaren 6 ay 15

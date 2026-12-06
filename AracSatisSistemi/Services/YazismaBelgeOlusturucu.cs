@@ -38,6 +38,70 @@ namespace AracSatisSistemi.Services
             return BelgeOlustur(acilisParagraflari, GovdeParagraflari(dosya, satis, kdvTutari, dvTutari, otoparkTutari));
         }
 
+        // KEYS Şablon 2: 6183/86 Tek Satış Tarih Talep Yazısı. 1. ve/veya 2. Satış'ta (ya da
+        // Pazarlık'ta) kazanılıp tamamlanmayan veya hiç alıcı çıkmayan bir ihale sonrası, araç
+        // için vergi dairesinden 6183 sayılı Kanun Md. 86 uyarınca yeni bir (tek) satış tarihi
+        // talep edilirken kullanılır (bkz. Dosya.Madde6183_86TalepIcinIlgiliSatis).
+        public static byte[] Madde6183TekSatisTarihTalepYazisiOlustur(Dosya dosya, Satis ilgiliSatis, IReadOnlyList<DateTime> yillikIhaleTarihleri)
+        {
+            var (borcluNo, borcluNoTuru) = BorcluNo(dosya);
+            var onceki = ilgiliSatis.SatisTarihi.ToString("dd.MM.yyyy", TrTR);
+            var oncekiTur = ilgiliSatis.SatisTuruGorunen;
+
+            string gelmeyenAliciCumlesi = ilgiliSatis.SatisSonucu == SatisSonucu.AliciIslemYapmadi
+                ? $" İhaleyi kazanan {AliciBilgisi(ilgiliSatis)}, 6183 sayılı Kanun Md. 86 uyarınca verilen süre içinde işlemlerini tamamlamadığından,"
+                : " Yapılan ihaleye hiçbir alıcı iştirak etmediğinden,";
+
+            var acilis = $"Dairenizin {borcluNo} {borcluNoTuru} numarasında kayıtlı mükellefi {dosya.AdiSoyadiUnvani}'ya ait {dosya.Plaka} plakalı {dosya.ModelYili} model {dosya.AracMarkasi} marka araç için {onceki} tarihinde yapılan {oncekiTur} ihalesi sonuçsuz kalmıştır.{gelmeyenAliciCumlesi} araç 6183 sayılı Amme Alacaklarının Tahsil Usulü Hakkında Kanunun 86. maddesi uyarınca tek satışa çıkarılacaktır.";
+
+            var takvimCumlesi = yillikIhaleTarihleri.Count > 0
+                ? $"Bilgi için yıllık ihale takviminde tanımlı yaklaşan tarihler: {string.Join(", ", yillikIhaleTarihleri.Select(t => t.ToString("dd.MM.yyyy", TrTR)))}. Bu tarihlerden biri uygun görülebileceği gibi, dairenizce uygun görülecek başka bir tarih de belirlenebilir."
+                : "Dairenizce uygun görülecek bir tarih ve saatin Müdürlüğümüze bildirilmesi";
+
+            var govde = new List<Paragraph>
+            {
+                Bos(),
+                Par($"Söz konusu aracın 6183/86 Tek Satış'ının yapılabilmesi için {takvimCumlesi} gerekmektedir.", ilkSatirGirinti: 567),
+                Bos(),
+                Par("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirinti: 567)
+            };
+
+            return BelgeOlustur(new List<Paragraph> { Par(acilis, ilkSatirGirinti: 567) }, govde);
+        }
+
+        // KEYS Şablon 3: Alıcıya Terk ve İhale Farkı Bildirim Yazısı. "Alıcıya Terk" işlemi
+        // kaydedildiğinde ve/veya iki ihale arası (negatif) fark oluştuğunda, ilgili vergi
+        // dairesine durumun ve tahsil edilmesi gereken tutarların bildirilmesi için kullanılır.
+        public static byte[] AliciyaTerkVeFarkBildirimYazisiOlustur(Dosya dosya, IptalIade? iptalIade, (string KimdenTahsilEdilecek, decimal FarkTutari)? ihaleFarki)
+        {
+            var (borcluNo, borcluNoTuru) = BorcluNo(dosya);
+            var paragraflar = new List<Paragraph>();
+
+            var acilis = $"Dairenizin {borcluNo} {borcluNoTuru} numarasında kayıtlı mükellefi {dosya.AdiSoyadiUnvani}'ya ait {dosya.Plaka} plakalı {dosya.ModelYili} model {dosya.AracMarkasi} marka araca ilişkin aşağıdaki hususların bilgilerinize arz olunur.";
+            paragraflar.Add(Par(acilis, ilkSatirGirinti: 567));
+            paragraflar.Add(Bos());
+
+            if (iptalIade != null && iptalIade.AliciyaTerkSecildi)
+            {
+                var terkAdi = iptalIade.TerkEdilenAdiSoyadi ?? "……………";
+                var terkKimlik = iptalIade.TerkEdilenKimlikNo ?? "……………";
+                var terkTutari = (iptalIade.TerkTutari ?? 0m).ToString("N2", TrTR);
+                var terkTarihi = (iptalIade.TerkTarihi ?? DateTime.Today).ToString("dd.MM.yyyy", TrTR);
+                paragraflar.Add(Par($"- Söz konusu araç, {iptalIade.TerkEdilenSatisTuru ?? "ihale"}yi kazanıp süresinde işlemlerini tamamlamayan {terkKimlik} vergi/T.C. kimlik numaralı {terkAdi}'ya, 6183 sayılı Kanunun 86. maddesi uyarınca {terkTarihi} tarihinde {terkTutari} TL bedel üzerinden resen (cebren) terk edilmiştir.", ilkSatirGirinti: 567));
+            }
+
+            if (ihaleFarki.HasValue)
+            {
+                var farkTutari = ihaleFarki.Value.FarkTutari.ToString("N2", TrTR);
+                paragraflar.Add(Par($"- İlk ihale bedeli ile sonraki ihalede oluşan (daha düşük) bedel arasındaki {farkTutari} TL tutarındaki fark, 6183 sayılı Kanunun 86. maddesi uyarınca {ihaleFarki.Value.KimdenTahsilEdilecek}'dan tahsil edilmek üzere bildirilmiştir.", ilkSatirGirinti: 567));
+            }
+
+            paragraflar.Add(Bos());
+            paragraflar.Add(Par("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirinti: 567));
+
+            return BelgeOlustur(new List<Paragraph>(), paragraflar);
+        }
+
         private static (string borcluNo, string borcluNoTuru) BorcluNo(Dosya dosya)
         {
             if (!string.IsNullOrWhiteSpace(dosya.TCKimlikNumarasi)) return (dosya.TCKimlikNumarasi!, "T.C. kimlik");
