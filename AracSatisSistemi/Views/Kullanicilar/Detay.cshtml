@@ -100,6 +100,7 @@
                             <th>Giriş</th>
                             <th>Çıkış</th>
                             <th>Süre</th>
+                            <th>IP</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -109,11 +110,12 @@
                                 <td>@g.GirisZamani.ToString("dd.MM.yyyy HH:mm")</td>
                                 <td>@(g.CikisZamani?.ToString("dd.MM.yyyy HH:mm") ?? "-")</td>
                                 <td>@SureGoster(g.Sure)</td>
+                                <td class="text-muted small">@(g.IpAdresi ?? "-")</td>
                             </tr>
                         }
                         @if (!girisler.Any())
                         {
-                            <tr><td colspan="3" class="text-center text-muted">Henüz giriş yok.</td></tr>
+                            <tr><td colspan="4" class="text-center text-muted">Henüz giriş yok.</td></tr>
                         }
                     </tbody>
                 </table>
@@ -129,6 +131,7 @@
                         <tr>
                             <th>Zaman</th>
                             <th>İşlem</th>
+                            <th>IP</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -137,11 +140,12 @@
                             <tr>
                                 <td class="text-nowrap">@i.Zaman.ToString("dd.MM.yyyy HH:mm")</td>
                                 <td>@(i.Detay ?? $"{i.Controller}/{i.Action}")</td>
+                                <td class="text-muted small">@(i.IpAdresi ?? "-")</td>
                             </tr>
                         }
                         @if (!Model.Any())
                         {
-                            <tr><td colspan="2" class="text-center text-muted">Henüz işlem yok.</td></tr>
+                            <tr><td colspan="3" class="text-center text-muted">Henüz işlem yok.</td></tr>
                         }
                     </tbody>
                 </table>
