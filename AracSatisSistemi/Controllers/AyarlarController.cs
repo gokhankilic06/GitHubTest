@@ -416,86 +416,141 @@ namespace AracSatisSistemi.Controllers
 
         // ---- YEDEKLEME ----
 
-        // Tüm verileri (dosyalar, satışlar, iptal/iade, referans listeleri) tek bir Excel
-        // dosyasına (her tablo ayrı sayfa) aktararak indirir. Bu, veri güvenliği için
-        // ekstra bir yedek olarak kullanılabilir.
+        // Tüm dosyaları/satışları süreç aşamasına göre (Tüm Araç Havuzu, 1./2. Satış,
+        // 6183/86 Tek Satış, Pazarlık Havuzu, Alıcıya Terk ve Farklar) ayrı sekmelerde,
+        // her sekmede filtrelenebilir (AutoFilter) ve parasal sütunların altında
+        // =TOPLA() formülleriyle toplanmış olarak tek bir "Master Veri Deposu" Excel
+        // dosyası halinde indirir.
         public async Task<IActionResult> ExcelYedekIndir()
         {
-            var dosyalar = await _db.Dosyalar.AsNoTracking().ToListAsync();
-            var satislar = await _db.Satislar.AsNoTracking().Include(s => s.Dosya).ToListAsync();
-            var iptalIadeler = await _db.IptalIadeler.AsNoTracking().Include(i => i.Dosya).ToListAsync();
+            var dosyalar = await _db.Dosyalar.AsNoTracking().Include(d => d.Satislar).Include(d => d.IptalIade).ToListAsync();
 
             // Satışlardaki "Otopark Ücreti" sütunu, diğer ekranlarla (Alıcı Ödeme Bilgileri vb.)
             // aynı kademeli hesaplamayı göstersin diye tarife ve kategori sözlüğü yükleniyor.
             var genelAyar = await _db.GenelAyarlar.FirstOrDefaultAsync() ?? new GenelAyar();
             var otoparkKategoriSozlugu = await _db.AracCinsleri.ToDictionaryAsync(c => c.Ad, c => c.OtoparkKategorisi);
 
-            using var wb = new ClosedXML.Excel.XLWorkbook();
+            using var wb = new XLWorkbook();
 
-            var wsDosya = wb.Worksheets.Add("Dosyalar");
-            string[] dosyaBaslik = { "Dosya No", "Kayıt Tarihi", "Vergi Dairesi", "Alacaklı VD", "TCKN", "VKN", "Adı Soyadı", "Plaka", "Marka", "Cins", "Model Yılı", "Muhammen Bedel", "Teminat", "Damga Vergisi", "Durum" };
-            for (int i = 0; i < dosyaBaslik.Length; i++) wsDosya.Cell(1, i + 1).Value = dosyaBaslik[i];
+            // ---- 1) Tüm Araç Havuzu: her dosyanın özet durumu ----
+            var wsHavuz = wb.Worksheets.Add("Tum_Arac_Havuzu");
+            string[] havuzBaslik = { "Dosya No", "Plaka", "Adı Soyadı/Ünvanı", "Vergi Dairesi", "Muhammen Bedel", "Durum", "Aşama", "Kayıt Tarihi" };
+            YaziBaslik(wsHavuz, havuzBaslik);
             int r = 2;
-            foreach (var d in dosyalar)
+            foreach (var d in dosyalar.OrderBy(d => d.DosyaNo))
             {
-                wsDosya.Cell(r, 1).Value = d.DosyaNo;
-                wsDosya.Cell(r, 2).Value = d.KayitTarihi;
-                wsDosya.Cell(r, 3).Value = d.VergiDairesiAdi;
-                wsDosya.Cell(r, 4).Value = d.AlacakliVergiDairesi;
-                wsDosya.Cell(r, 5).Value = d.TCKimlikNumarasi;
-                wsDosya.Cell(r, 6).Value = d.VergiKimlikNumarasi;
-                wsDosya.Cell(r, 7).Value = d.AdiSoyadiUnvani;
-                wsDosya.Cell(r, 8).Value = d.Plaka;
-                wsDosya.Cell(r, 9).Value = d.AracMarkasi;
-                wsDosya.Cell(r, 10).Value = d.AracCinsi;
-                wsDosya.Cell(r, 11).Value = d.ModelYili;
-                wsDosya.Cell(r, 12).Value = d.MuhammenBedel;
-                wsDosya.Cell(r, 13).Value = d.Teminat;
-                wsDosya.Cell(r, 14).Value = d.DamgaVergisiTutari;
-                wsDosya.Cell(r, 15).Value = d.Durum.ToString();
+                wsHavuz.Cell(r, 1).Value = d.DosyaNo;
+                wsHavuz.Cell(r, 2).Value = d.Plaka;
+                wsHavuz.Cell(r, 3).Value = d.AdiSoyadiUnvani;
+                wsHavuz.Cell(r, 4).Value = d.VergiDairesiAdi;
+                wsHavuz.Cell(r, 5).Value = d.MuhammenBedel;
+                wsHavuz.Cell(r, 6).Value = d.DurumGorunenAd;
+                wsHavuz.Cell(r, 7).Value = d.AsamaGorunen;
+                wsHavuz.Cell(r, 8).Value = d.KayitTarihi;
                 r++;
             }
-            wsDosya.Columns().AdjustToContents();
+            TabloyuTamamla(wsHavuz, r - 1, havuzBaslik.Length, new[] { 5 });
 
-            var wsSatis = wb.Worksheets.Add("Satislar");
-            string[] satisBaslik = { "Dosya No", "Satış Türü", "Satış Tarihi", "Sonuç", "Satış Bedeli", "Alıcı", "Vade", "Otopark Ücreti" };
-            for (int i = 0; i < satisBaslik.Length; i++) wsSatis.Cell(1, i + 1).Value = satisBaslik[i];
-            r = 2;
-            foreach (var s in satislar)
+            // ---- 2-4) 1. Satış / 2. Satış / 6183-86 Tek Satış listeleri ----
+            void SatisListesiYaz(IXLWorksheet ws, SatisTuru tur)
             {
-                wsSatis.Cell(r, 1).Value = s.Dosya?.DosyaNo;
-                wsSatis.Cell(r, 2).Value = s.SatisTuru.ToString();
-                wsSatis.Cell(r, 3).Value = s.SatisTarihi;
-                wsSatis.Cell(r, 4).Value = s.SatisSonucu.ToString();
-                wsSatis.Cell(r, 5).Value = s.SatisBedeli;
-                wsSatis.Cell(r, 6).Value = s.AliciAdiSoyadi;
-                wsSatis.Cell(r, 7).Value = s.Vade;
-                wsSatis.Cell(r, 8).Value = OtoparkHesaplayici.GercekOtoparkUcreti(s, s.Dosya?.AracCinsi, otoparkKategoriSozlugu, genelAyar);
-                r++;
+                string[] baslik = { "Dosya No", "Plaka", "Satış Tarihi", "Sonuç", "Satış Bedeli", "Alıcı Adı Soyadı", "Alıcı TCKN/VKN", "Otopark Ücreti" };
+                YaziBaslik(ws, baslik);
+                int satir = 2;
+                foreach (var d in dosyalar.OrderBy(d => d.DosyaNo))
+                {
+                    foreach (var s in d.Satislar.Where(s => s.SatisTuru == tur).OrderBy(s => s.Id))
+                    {
+                        ws.Cell(satir, 1).Value = d.DosyaNo;
+                        ws.Cell(satir, 2).Value = d.Plaka;
+                        ws.Cell(satir, 3).Value = s.SatisTarihi;
+                        ws.Cell(satir, 4).Value = s.SonucGorunen;
+                        ws.Cell(satir, 5).Value = s.SatisBedeli;
+                        ws.Cell(satir, 6).Value = s.AliciAdiSoyadi;
+                        ws.Cell(satir, 7).Value = s.AliciVKN ?? s.AliciTCKN;
+                        ws.Cell(satir, 8).Value = OtoparkHesaplayici.GercekOtoparkUcreti(s, d.AracCinsi, otoparkKategoriSozlugu, genelAyar);
+                        satir++;
+                    }
+                }
+                TabloyuTamamla(ws, satir - 1, baslik.Length, new[] { 5, 8 });
             }
-            wsSatis.Columns().AdjustToContents();
+            SatisListesiYaz(wb.Worksheets.Add("1_Satis_Listesi"), SatisTuru.BirinciSatis);
+            SatisListesiYaz(wb.Worksheets.Add("2_Satis_Listesi"), SatisTuru.IkinciSatis);
+            SatisListesiYaz(wb.Worksheets.Add("6183_86_Tek_Satis"), SatisTuru.Madde6183_86);
 
-            var wsIptal = wb.Worksheets.Add("IptalIadeKapama");
-            string[] iptalBaslik = { "Dosya No", "Satış İptali", "İptal Nedeni", "Satış İadesi", "İade Nedeni", "Dosya Kapatıldı" };
-            for (int i = 0; i < iptalBaslik.Length; i++) wsIptal.Cell(1, i + 1).Value = iptalBaslik[i];
+            // ---- 5) Pazarlık Havuzu: o ana kadar satılamamış, hâlâ pazarlık bekleyen dosyalar ----
+            var wsPazarlik = wb.Worksheets.Add("Pazarlik_Havuzu");
+            string[] pazarlikBaslik = { "Dosya No", "Plaka", "Adı Soyadı/Ünvanı", "Muhammen Bedel", "İlk Pazarlık Denemesi", "Vergi Dairesine İade Son Tarihi", "Deneme Sayısı" };
+            YaziBaslik(wsPazarlik, pazarlikBaslik);
             r = 2;
-            foreach (var x in iptalIadeler)
+            foreach (var d in dosyalar.Where(d => d.Asama == Dosya.SurecAsamasi.PazarlikBekliyor).OrderBy(d => d.DosyaNo))
             {
-                wsIptal.Cell(r, 1).Value = x.Dosya?.DosyaNo;
-                wsIptal.Cell(r, 2).Value = x.SatisIptaliSecildi ? "Evet" : "Hayır";
-                wsIptal.Cell(r, 3).Value = x.IptalNedeni;
-                wsIptal.Cell(r, 4).Value = x.SatisIadesiSecildi ? "Evet" : "Hayır";
-                wsIptal.Cell(r, 5).Value = x.IadeNedeni;
-                wsIptal.Cell(r, 6).Value = x.DosyaKapatildi ? "Evet" : "Hayır";
+                var denemeler = d.Satislar.Where(s => s.SatisTuru == SatisTuru.Pazarlik).OrderBy(s => s.Id).ToList();
+                wsPazarlik.Cell(r, 1).Value = d.DosyaNo;
+                wsPazarlik.Cell(r, 2).Value = d.Plaka;
+                wsPazarlik.Cell(r, 3).Value = d.AdiSoyadiUnvani;
+                wsPazarlik.Cell(r, 4).Value = d.MuhammenBedel;
+                wsPazarlik.Cell(r, 5).Value = denemeler.FirstOrDefault()?.SatisTarihi;
+                wsPazarlik.Cell(r, 6).Value = d.PazarlikIadeSonTarihi;
+                wsPazarlik.Cell(r, 7).Value = denemeler.Count;
                 r++;
             }
-            wsIptal.Columns().AdjustToContents();
+            TabloyuTamamla(wsPazarlik, r - 1, pazarlikBaslik.Length, new[] { 4 });
+
+            // ---- 6) Alıcıya Terk ve Farklar ----
+            var wsTerk = wb.Worksheets.Add("Aliciya_Terk_ve_Farklar");
+            string[] terkBaslik = { "Dosya No", "Plaka", "Durum", "Terk Edilen Alıcı", "Terk Edilen Kimlik No", "Terk Türü", "Terk Tutarı", "Terk Tarihi", "İki İhale Arası Fark - Kimden", "İki İhale Arası Fark Tutarı" };
+            YaziBaslik(wsTerk, terkBaslik);
+            r = 2;
+            foreach (var d in dosyalar.Where(d => d.Durum == DosyaDurumu.AliciyaTerkEdildi || d.IkiIhaleArasiFark != null).OrderBy(d => d.DosyaNo))
+            {
+                var fark = d.IkiIhaleArasiFark;
+                wsTerk.Cell(r, 1).Value = d.DosyaNo;
+                wsTerk.Cell(r, 2).Value = d.Plaka;
+                wsTerk.Cell(r, 3).Value = d.DurumGorunenAd;
+                wsTerk.Cell(r, 4).Value = d.IptalIade?.TerkEdilenAdiSoyadi;
+                wsTerk.Cell(r, 5).Value = d.IptalIade?.TerkEdilenKimlikNo;
+                wsTerk.Cell(r, 6).Value = d.IptalIade?.TerkEdilenSatisTuru;
+                wsTerk.Cell(r, 7).Value = d.IptalIade?.TerkTutari;
+                wsTerk.Cell(r, 8).Value = d.IptalIade?.TerkTarihi;
+                wsTerk.Cell(r, 9).Value = fark?.KimdenTahsilEdilecek;
+                wsTerk.Cell(r, 10).Value = fark?.FarkTutari;
+                r++;
+            }
+            TabloyuTamamla(wsTerk, r - 1, terkBaslik.Length, new[] { 7, 10 });
 
             using var stream = new MemoryStream();
             wb.SaveAs(stream);
             stream.Position = 0;
             var dosyaAdi = $"AracSatisYedek_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", dosyaAdi);
+        }
+
+        private static void YaziBaslik(IXLWorksheet ws, string[] basliklar)
+        {
+            for (int i = 0; i < basliklar.Length; i++) ws.Cell(1, i + 1).Value = basliklar[i];
+            ws.Range(1, 1, 1, basliklar.Length).Style.Font.Bold = true;
+        }
+
+        // Bir sekmeyi AutoFilter ile filtrelenebilir hale getirir, verilen (1 bazlı) parasal
+        // sütunların altına =TOPLA() (SUM) formülü ekler ve sütun genişliklerini ayarlar.
+        private static void TabloyuTamamla(IXLWorksheet ws, int sonVeriSatiri, int sutunSayisi, int[] paraSutunlari)
+        {
+            if (sonVeriSatiri >= 2)
+            {
+                ws.Range(1, 1, sonVeriSatiri, sutunSayisi).SetAutoFilter();
+                var toplamSatiri = sonVeriSatiri + 1;
+                ws.Cell(toplamSatiri, 1).Value = "TOPLAM";
+                ws.Cell(toplamSatiri, 1).Style.Font.Bold = true;
+                foreach (var sutun in paraSutunlari)
+                {
+                    var hucre = ws.Cell(toplamSatiri, sutun);
+                    hucre.FormulaA1 = $"=SUM({ws.Cell(2, sutun).Address}:{ws.Cell(sonVeriSatiri, sutun).Address})";
+                    hucre.Style.Font.Bold = true;
+                    hucre.Style.NumberFormat.Format = "#,##0.00";
+                }
+            }
+            ws.Columns().AdjustToContents();
         }
 
         // Ham SQLite veritabanı dosyasının (.db) doğrudan indirilmesi - fiziksel yedek olarak kullanılabilir.
