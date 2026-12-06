@@ -21,7 +21,7 @@ namespace AracSatisSistemi.Data
     {
         public static async Task<SatisMaliOzet?> Getir(AppDbContext db, string dosyaNo)
         {
-            var dosya = await db.Dosyalar.Include(d => d.Satislar).FirstOrDefaultAsync(d => d.DosyaNo == dosyaNo);
+            var dosya = await db.Dosyalar.Include(d => d.Satislar).Include(d => d.IptalIade).FirstOrDefaultAsync(d => d.DosyaNo == dosyaNo);
             if (dosya == null) return null;
             return await Getir(db, dosya);
         }
