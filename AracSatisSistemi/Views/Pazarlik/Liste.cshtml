@@ -1,0 +1,115 @@
+@model List<Dosya>
+@{
+    ViewData["Title"] = "Pazarlık Listesi";
+    var trTR = new System.Globalization.CultureInfo("tr-TR");
+    string MarkaCinsi(Dosya d) => string.IsNullOrWhiteSpace(d.AracTipi)
+        ? $"{d.AracMarkasi} ({d.AracCinsi})"
+        : $"{d.AracMarkasi} / {d.AracTipi} ({d.AracCinsi})";
+    string ParaFormat(decimal deger) => deger.ToString("N2", trTR);
+}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
+    <h3>Pazarlık Listesi</h3>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> Geri</a>
+        <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
+        <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
+        <a class="btn btn-outline-success" asp-action="ListeExcelIndir"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
+    </div>
+</div>
+<p class="text-muted small no-print">
+    1. ve 2. Satış'ta satılamayıp o ana kadar Pazarlık havuzunda biriken dosyalar - 1./2. Satış
+    Listesi'nin aksine bu liste sabit bir ihale tarihine bağlı değildir, her an güncel pazarlık
+    bekleyenleri gösterir. "Teklif Edilen Bedel" ve "Alıcı Adı Soyadı" sütunları oturumda elle doldurulur.
+</p>
+
+<div id="yazdirAlani" class="yatay-sayfa">
+    <div class="text-center mb-3 pb-2 border-bottom">
+        <h4 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h4>
+        <h5 class="text-muted mb-0">PAZARLIK LİSTESİ&nbsp;&nbsp;@DateTime.Today.ToString("dd.MM.yyyy")</h5>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle satis-listesi-tablo">
+            <thead class="table-light">
+                <tr class="text-center">
+                    <th>SIRA<br />NO</th>
+                    <th>DOSYA NO</th>
+                    <th>VERGİ DAİRESİ</th>
+                    <th>PLAKA</th>
+                    <th>MODEL</th>
+                    <th>MARKASI/CİNSİ</th>
+                    <th>MUAMMEN<br />BEDEL</th>
+                    <th>İLK PAZARLIK<br />DENEMESİ</th>
+                    <th>VERGİ D. İADE<br />SON TARİHİ</th>
+                    <th>TEKLİF EDİLEN<br />BEDEL</th>
+                    <th>ALICI ADI SOYADI</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ var sira = 1; decimal muhammenToplam = 0m; }
+                @foreach (var d in Model)
+                {
+                    var ilkPazarlik = d.Satislar.Where(s => s.SatisTuru == SatisTuru.Pazarlik).OrderBy(s => s.Id).FirstOrDefault();
+                    muhammenToplam += d.MuhammenBedel;
+                    <tr>
+                        <td class="text-center">@sira</td>
+                        <td>@d.DosyaNo</td>
+                        <td>@VergiDairesiYardimcisi.KisaAd(d.VergiDairesiAdi)</td>
+                        <td>@d.Plaka</td>
+                        <td class="text-center">@d.ModelYili</td>
+                        <td>@MarkaCinsi(d)</td>
+                        <td class="text-end">@ParaFormat(d.MuhammenBedel)</td>
+                        <td class="text-center">@(ilkPazarlik?.SatisTarihi.ToString("dd.MM.yyyy") ?? "-")</td>
+                        <td class="text-center">@(d.PazarlikIadeSonTarihi?.ToString("dd.MM.yyyy") ?? "-")</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                    </tr>
+                    sira++;
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="11" class="text-center text-muted">Şu an Pazarlık bekleyen dosya yok.</td></tr>
+                }
+            </tbody>
+            @if (Model.Any())
+            {
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td colspan="6" class="text-end">TOPLAM</td>
+                        <td class="text-end">@ParaFormat(muhammenToplam)</td>
+                        <td colspan="3"></td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+</div>
+
+<style>
+    .yatay-sayfa { background: #fff; padding: 28px 34px; border: 1px solid #dee2e6; }
+    @@media print { .yatay-sayfa { border: none; padding: 0; } }
+    .satis-listesi-tablo { font-size: 0.82rem; }
+    .satis-listesi-tablo th { vertical-align: middle; font-weight: 700; }
+    .satis-listesi-tablo td, .satis-listesi-tablo th { padding: .45rem .5rem; }
+    .satis-listesi-tablo tfoot td { font-size: 0.85rem; }
+</style>
+
+@section Scripts {
+    <script>
+        function _pdfUret(devamEt) {
+            const alan = document.getElementById('yazdirAlani');
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('l', 'mm', 'a4');
+            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 8 }).then(devamEt);
+        }
+        function pdfOlarakKaydet() {
+            _pdfUret(pdf => pdf.save('PazarlikListesi_@(DateTime.Today.ToString("yyyyMMdd")).pdf'));
+        }
+        function yazdirTemiz() {
+            _pdfUret(pdf => {
+                pdf.autoPrint();
+                window.open(pdf.output('bloburl'), '_blank');
+            });
+        }
+    </script>
+}

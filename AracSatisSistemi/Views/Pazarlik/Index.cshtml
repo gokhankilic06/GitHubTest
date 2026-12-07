@@ -4,7 +4,10 @@
     var pazarlikBekleyenDosyalar = (List<Dosya>)ViewBag.PazarlikBekleyenDosyalar;
     var madde6183BekleyenDosyalar = (List<Dosya>)ViewBag.Madde6183BekleyenDosyalar;
 }
-<h3>Pazarlık ve 6183/86 Tek Satış</h3>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <h3 class="mb-0">Pazarlık ve 6183/86 Tek Satış</h3>
+    <a class="btn btn-outline-dark" asp-action="Liste"><i class="bi bi-list-ul"></i> Pazarlık Listesi (Yazdır/Excel)</a>
+</div>
 <p class="text-muted">
     Pazarlık ve 6183/86 Tek Satış'ın, 1./2. Satış'ın aksine Satış Takvimi'nde sabit bir tarihi
     yoktur; bu yüzden burada herhangi bir tarih ve saat girilerek komisyon oturumu açılabilir.
