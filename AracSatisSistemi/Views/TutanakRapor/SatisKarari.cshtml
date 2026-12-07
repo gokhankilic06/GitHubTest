@@ -134,7 +134,7 @@
             gizlenecekler.forEach(el => el.style.display = 'none');
             const { jsPDF } = window.jspdf;
             const pdf = new jsPDF('p', 'mm', 'a4');
-            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 10 }).then(pdf => {
+            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 10, tekSayfayaSigdir: true }).then(pdf => {
                 gizlenecekler.forEach(el => el.style.display = '');
                 devamEt(pdf);
             }).catch(() => gizlenecekler.forEach(el => el.style.display = ''));
