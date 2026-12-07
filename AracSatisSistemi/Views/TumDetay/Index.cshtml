@@ -1,0 +1,198 @@
+@model List<AracSatisSistemi.Controllers.TumDetayController.Satir>
+@{
+    ViewData["Title"] = "Tüm Detay";
+    var dosyaNolar = (List<string>)ViewBag.DosyaNolar;
+    var plakalar = (List<string>)ViewBag.Plakalar;
+    var vergiDaireleriListesi = (List<string>)ViewBag.VergiDaireleriListesi;
+    var trTR = new System.Globalization.CultureInfo("tr-TR");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h3>Tüm Detay</h3>
+</div>
+<p class="text-muted">
+    Her dosya için kayıtlı tüm satış denemelerini (1./2. Satış, Pazarlık, 6183/86) dosya, komisyon
+    ve mali hesaplama bilgileriyle (KDV, Damga Vergisi, Otopark Ücreti vb.) birleştiren tek, kapsamlı
+    döküm. Sütun sayısı çok yüksek olduğundan tablo yatay kaydırmalıdır; sütun başlıklarındaki
+    <i class="bi bi-filter"></i> simgesiyle Excel'deki gibi filtreleyebilir/sıralayabilirsiniz. Sütun
+    sayısı nedeniyle yazdırma/PDF çıktısı sunulmamaktadır - tam döküm için Excel'e aktarın.
+</p>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-3" id="filtreFormu">
+        <div class="col-md-4">
+            <label class="form-label">Dosya No</label>
+            <select class="form-select" name="dosyaNo">
+                <option value="">-- Tümü --</option>
+                @foreach (var no in dosyaNolar)
+                {
+                    <option value="@no" selected="@(ViewBag.DosyaNo == no)">@no</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Plaka</label>
+            <select class="form-select" name="plaka">
+                <option value="">-- Tümü --</option>
+                @foreach (var p in plakalar)
+                {
+                    <option value="@p" selected="@(ViewBag.Plaka == p)">@p</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Vergi Dairesi</label>
+            <select class="form-select" name="vergiDairesi">
+                <option value="">-- Tümü --</option>
+                @foreach (var v in vergiDaireleriListesi)
+                {
+                    <option value="@v" selected="@(ViewBag.VergiDairesi == v)">@v</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Listele</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Temizle</a>
+            <a class="btn btn-success" id="excelLink" asp-action="ExcelIndir"><i class="bi bi-file-earmark-excel"></i> Excel İndir</a>
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <p class="text-muted small mb-2">
+        @Model.Count kayıt. Sütun başlığındaki ok simgesine tıklayıp değere göre filtreleyebilir veya A-Z/Z-A sıralayabilirsiniz.
+    </p>
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered table-sm align-middle" id="tumDetayTablosu">
+            <thead class="table-light">
+                <tr>
+                    <th>Dosya No</th>
+                    <th>Vergi Dairesi</th>
+                    <th>Alacaklı V.D.</th>
+                    <th>VKN</th>
+                    <th>TCKN</th>
+                    <th>Adı Soyadı/Ünvanı</th>
+                    <th>Plaka</th>
+                    <th>Cinsi</th>
+                    <th>Markası</th>
+                    <th>Tipi</th>
+                    <th>Model Yılı</th>
+                    <th>Renk</th>
+                    <th>Muhammen Bedel</th>
+                    <th>KDV %</th>
+                    <th>Damga V. ‰</th>
+                    <th>Otopark Adı</th>
+                    <th>Dosya Durumu</th>
+                    <th>Satış Türü</th>
+                    <th>Satış Tarihi</th>
+                    <th>Satış Saati</th>
+                    <th>Komisyon Başkanı</th>
+                    <th>Üye 1</th>
+                    <th>Üye 2</th>
+                    <th>Üye 3</th>
+                    <th>Satış Sonucu</th>
+                    <th>Satış Bedeli</th>
+                    <th>Alıcı VKN</th>
+                    <th>Alıcı TCKN</th>
+                    <th>Alıcı Adı Soyadı</th>
+                    <th>Alıcı Vekili</th>
+                    <th>Alıcı Adresi</th>
+                    <th>Alıcı Telefonu</th>
+                    <th>Verilen Süre</th>
+                    <th>KDV Tutarı</th>
+                    <th>DV Tutarı</th>
+                    <th>Toplam Tutar</th>
+                    <th>SB/MB %</th>
+                    <th>M.Bedel %75</th>
+                    <th>M.Bedel %50</th>
+                    <th>M.Bedel %40</th>
+                    <th>Otoparka Giriş</th>
+                    <th>Otopark Gün</th>
+                    <th>Otopark Ücreti</th>
+                    <th>Çekici Bedeli</th>
+                    <th>Otopark+Çekici</th>
+                    <th>Kalan Tutar</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    <tr>
+                        <td>@s.DosyaNo</td>
+                        <td>@s.VergiDairesiAdi</td>
+                        <td>@s.AlacakliVergiDairesi</td>
+                        <td>@s.VergiKimlikNumarasi</td>
+                        <td>@s.TCKimlikNumarasi</td>
+                        <td>@s.AdiSoyadiUnvani</td>
+                        <td>@s.Plaka</td>
+                        <td>@s.AracCinsi</td>
+                        <td>@s.AracMarkasi</td>
+                        <td>@s.AracTipi</td>
+                        <td>@s.ModelYili</td>
+                        <td>@s.Renk</td>
+                        <td data-sort="@s.MuhammenBedel.ToString(inv)">@s.MuhammenBedel.ToString("N2", trTR)</td>
+                        <td>@s.KdvOrani</td>
+                        <td>@s.DamgaVergisiOrani.ToString("N2", trTR)</td>
+                        <td>@s.OtoparkAdi</td>
+                        <td>@s.DosyaDurumuGorunen</td>
+                        <td>@s.SatisTuruGorunen</td>
+                        <td data-sort="@s.SatisTarihi.ToString("yyyy-MM-dd")">@s.SatisTarihi.ToString("dd.MM.yyyy")</td>
+                        <td>@(s.SatisSaati.HasValue ? DateTime.Today.Add(s.SatisSaati.Value).ToString("HH:mm", trTR) : "-")</td>
+                        <td>@s.KomisyonBaskani</td>
+                        <td>@s.KomisyonUye1</td>
+                        <td>@s.KomisyonUye2</td>
+                        <td>@s.KomisyonUye3</td>
+                        <td>@s.SonucGorunen</td>
+                        <td data-sort="@(s.SatisBedeli?.ToString(inv) ?? "")">@(s.SatisBedeli?.ToString("N2", trTR) ?? "-")</td>
+                        <td>@s.AliciVKN</td>
+                        <td>@s.AliciTCKN</td>
+                        <td>@s.AliciAdiSoyadi</td>
+                        <td>@s.AliciVekili</td>
+                        <td>@s.Adres</td>
+                        <td>@s.AliciTelefon</td>
+                        <td data-sort="@(s.VerilenSure?.ToString("yyyy-MM-dd") ?? "")">@(s.VerilenSure?.ToString("dd.MM.yyyy") ?? "-")</td>
+                        <td data-sort="@(s.KdvTutari?.ToString(inv) ?? "")">@(s.KdvTutari?.ToString("N2", trTR) ?? "-")</td>
+                        <td data-sort="@(s.DvTutari?.ToString(inv) ?? "")">@(s.DvTutari?.ToString("N2", trTR) ?? "-")</td>
+                        <td data-sort="@(s.ToplamTutar?.ToString(inv) ?? "")">@(s.ToplamTutar?.ToString("N2", trTR) ?? "-")</td>
+                        <td data-sort="@(s.SbMbYuzde?.ToString(inv) ?? "")">@(s.SbMbYuzde?.ToString("N2", trTR) ?? "-")</td>
+                        <td data-sort="@s.MuhammenBedelYuzde75.ToString(inv)">@s.MuhammenBedelYuzde75.ToString("N2", trTR)</td>
+                        <td data-sort="@s.MuhammenBedelYuzde50.ToString(inv)">@s.MuhammenBedelYuzde50.ToString("N2", trTR)</td>
+                        <td data-sort="@s.MuhammenBedelYuzde40.ToString(inv)">@s.MuhammenBedelYuzde40.ToString("N2", trTR)</td>
+                        <td data-sort="@(s.OtoparkaGirisTarihi?.ToString("yyyy-MM-dd") ?? "")">@(s.OtoparkaGirisTarihi?.ToString("dd.MM.yyyy") ?? "-")</td>
+                        <td>@s.OtoparkGunSayisi</td>
+                        <td data-sort="@s.OtoparkUcreti.ToString(inv)">@s.OtoparkUcreti.ToString("N2", trTR)</td>
+                        <td data-sort="@(s.CekiciBedeli?.ToString(inv) ?? "")">@(s.CekiciBedeli?.ToString("N2", trTR) ?? "-")</td>
+                        <td data-sort="@s.OtoparkCekiciToplam.ToString(inv)">@s.OtoparkCekiciToplam.ToString("N2", trTR)</td>
+                        <td data-sort="@(s.KalanTutar?.ToString(inv) ?? "")">@(s.KalanTutar?.ToString("N2", trTR) ?? "-")</td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary" asp-controller="Dosya" asp-action="Details" asp-route-id="@s.DosyaId">Detay</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="47" class="text-center text-muted">Kriterlere uyan kayıt bulunamadı.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/tablo-filtre-sirala.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            tabloFiltreSiralaKur('#tumDetayTablosu', [46]);
+
+            var form = document.getElementById('filtreFormu');
+            var excelLink = document.getElementById('excelLink');
+            function excelLinkiGuncelle() {
+                var params = new URLSearchParams(new FormData(form));
+                excelLink.href = '@Url.Action("ExcelIndir")?' + params.toString();
+            }
+            excelLinkiGuncelle();
+            form.addEventListener('change', excelLinkiGuncelle);
+        });
+    </script>
+}
