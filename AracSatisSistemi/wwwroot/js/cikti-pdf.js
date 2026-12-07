@@ -7,6 +7,13 @@
 function alanDanPdfOlustur(alan, pdf, secenekler) {
     secenekler = secenekler || {};
     const kenarBosluk = secenekler.kenarBosluk ?? 10;
+    // Resmi, tek sayfalık olması gereken belgelerde (ör. Araç Satış Kararı) kullanılır:
+    // içerik bir A4 sayfasından biraz uzun olsa bile (uzun unvan/adres satırları gibi
+    // değişken, önceden kestirilemeyen nedenlerle) ikinci sayfaya taşmaz, oranı bozulmadan
+    // küçültülüp tek sayfaya sığdırılır. Varsayılan (false) davranış - uzun listelerin
+    // (ör. Satış Listesi, İhale Tutanağı toplu dökümü) birden fazla sayfaya gerçek
+    // ölçeğinde bölünmesi - hiçbir çağıran için değişmez.
+    const tekSayfayaSigdir = secenekler.tekSayfayaSigdir ?? false;
     const sayfaGenislikMm = pdf.internal.pageSize.getWidth();
     const sayfaYukseklikMm = pdf.internal.pageSize.getHeight();
     const genislik = sayfaGenislikMm - (2 * kenarBosluk);
@@ -19,6 +26,15 @@ function alanDanPdfOlustur(alan, pdf, secenekler) {
         if (canvas.height <= sayfaYukseklikPx) {
             const yukseklik = canvas.height / pxPerMm;
             pdf.addImage(canvas.toDataURL('image/png'), 'PNG', kenarBosluk, kenarBosluk, genislik, yukseklik);
+            return pdf;
+        }
+
+        if (tekSayfayaSigdir) {
+            const yukseklikMm = canvas.height / pxPerMm;
+            const olcek = kullanilabilirYukseklikMm / yukseklikMm;
+            const sigdirilmisGenislik = genislik * olcek;
+            const xOffset = kenarBosluk + (genislik - sigdirilmisGenislik) / 2;
+            pdf.addImage(canvas.toDataURL('image/png'), 'PNG', xOffset, kenarBosluk, sigdirilmisGenislik, kullanilabilirYukseklikMm);
             return pdf;
         }
 
