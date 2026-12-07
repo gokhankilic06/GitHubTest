@@ -21,7 +21,27 @@ namespace AracSatisSistemi.Controllers
             ViewBag.VarsayilanKomisyon = await _db.KomisyonAyarlari.FirstOrDefaultAsync();
             ViewBag.PazarlikBekleyenDosyalar = await PazarlikDosyaYardimcisi.BekleyenDosyalariGetir(_db, SatisTuru.Pazarlik);
             ViewBag.Madde6183BekleyenDosyalar = await PazarlikDosyaYardimcisi.BekleyenDosyalariGetir(_db, SatisTuru.Madde6183_86);
-            return View();
+
+            // Önce komisyon kurulup ardından Pazarlık/6183-86 sonucu girileceğinden (bkz. iş
+            // akışı), bu ekrandan hiç ayrılmadan daha önce açılmış Pazarlık/6183-86 komisyon
+            // oturumlarını ve "Sonuç Gir" bağlantılarını da burada gösteriyoruz - ayrı Komisyon
+            // İşlemleri sayfasına gitmeye gerek kalmasın diye (bkz. KomisyonController.Index
+            // aynı mantık).
+            var oturumlar = (await _db.KomisyonOturumlari
+                .Where(k => k.SatisTuru == SatisTuru.Pazarlik || k.SatisTuru == SatisTuru.Madde6183_86)
+                .ToListAsync())
+                .OrderByDescending(k => k.SatisTarihi)
+                .ThenByDescending(k => k.SatisSaati)
+                .ToList();
+            var oturumIdleri = oturumlar.Select(o => o.Id).ToList();
+            var baglantilar = await _db.KomisyonOturumuDosyalari.Where(b => oturumIdleri.Contains(b.KomisyonOturumuId)).ToListAsync();
+            var dosyaIdleri = baglantilar.Select(b => b.DosyaId).Distinct().ToList();
+            var dosyalar = await _db.Dosyalar.Where(d => dosyaIdleri.Contains(d.Id)).ToListAsync();
+            ViewBag.OturumDosyalari = baglantilar
+                .GroupBy(b => b.KomisyonOturumuId)
+                .ToDictionary(g => g.Key, g => g.Select(b => dosyalar.FirstOrDefault(d => d.Id == b.DosyaId)).Where(d => d != null).Cast<Dosya>().ToList());
+
+            return View(oturumlar);
         }
 
         // GET: /Pazarlik/Liste - 1. ve 2. Satış'ta satılamayıp o ana kadar Pazarlık havuzunda

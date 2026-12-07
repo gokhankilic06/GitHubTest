@@ -1,8 +1,11 @@
+@model List<KomisyonOturumu>
 @{
     ViewData["Title"] = "Pazarlık ve 6183/86 Tek Satış";
     var varsayilanKomisyon = (KomisyonAyari?)ViewBag.VarsayilanKomisyon;
     var pazarlikBekleyenDosyalar = (List<Dosya>)ViewBag.PazarlikBekleyenDosyalar;
     var madde6183BekleyenDosyalar = (List<Dosya>)ViewBag.Madde6183BekleyenDosyalar;
+    var oturumDosyalari = (Dictionary<int, List<Dosya>>)ViewBag.OturumDosyalari;
+    var trTR = new System.Globalization.CultureInfo("tr-TR");
 }
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
     <h3 class="mb-0">Pazarlık ve 6183/86 Tek Satış</h3>
@@ -17,6 +20,7 @@
     <div class="form-section-title">Yeni Oturum</div>
     <form asp-controller="Komisyon" asp-action="Create" method="post" class="row g-3">
         @Html.AntiForgeryToken()
+        <input type="hidden" name="donus" value="Pazarlik" />
         <div class="col-md-3">
             <label class="form-label">Satış Türü</label>
             <select class="form-select" name="SatisTuru" id="satisTuruSecim" required>
@@ -97,15 +101,75 @@
 </div>
 
 <div class="card p-3">
-    <div class="form-section-title">Komisyon Bilgileri</div>
+    <div class="form-section-title">Kayıtlı Pazarlık / 6183-86 Komisyon Oturumları</div>
     <p class="text-muted small mb-2">
-        Yukarıdaki başkan/üye bilgileri varsayılan komisyondan geldi. Varsayılanı değiştirmek,
-        tüm kayıtlı komisyon oturumlarını (1./2. Satış dahil) görmek veya silmek için
-        Komisyon sayfasına gidin.
+        Yukarıdaki başkan/üye bilgileri varsayılan komisyondan geldi; değiştirmek için
+        <a asp-controller="Ayarlar" asp-action="Index">Güncellemeler</a> sayfasını kullanın.
+        1./2. Satış oturumları ile tüm oturumların toplu listesi için
+        <a asp-controller="Komisyon" asp-action="Index">Komisyon İşlemleri</a> sayfası da kullanılabilir.
     </p>
-    <a asp-controller="Komisyon" asp-action="Index" class="btn btn-primary">
-        <i class="bi bi-people-fill"></i> Komisyon Sayfasına Git
-    </a>
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Komisyon No</th>
+                    <th>Satış Türü</th>
+                    <th>Satış Tarihi</th>
+                    <th>Satış Saati</th>
+                    <th>Başkan</th>
+                    <th>1 Nolu Üye</th>
+                    <th>2 Nolu Üye</th>
+                    <th>3 Nolu Üye</th>
+                    <th>İlgili Dosyalar</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var k in Model)
+                {
+                    var baglidosyalar = oturumDosyalari.GetValueOrDefault(k.Id) ?? new List<Dosya>();
+                    <tr>
+                        <td>@k.Id</td>
+                        <td>@k.SatisTuruGorunen</td>
+                        <td>@k.SatisTarihi.ToString("dd.MM.yyyy (dddd)", trTR)</td>
+                        <td>@k.SatisSaati.ToString(@"hh\:mm")</td>
+                        <td>@k.Baskan</td>
+                        <td>@k.Uye1</td>
+                        <td>@k.Uye2</td>
+                        <td>@k.Uye3</td>
+                        <td>
+                            @if (!baglidosyalar.Any())
+                            {
+                                <span class="text-muted small">-</span>
+                            }
+                            else
+                            {
+                                @foreach (var d in baglidosyalar)
+                                {
+                                    <a class="btn btn-sm btn-outline-dark mb-1" asp-controller="Satis" asp-action="SonucGir" asp-route-dosyaId="@d.Id" asp-route-tur="@((int)k.SatisTuru)" asp-route-tarih="@k.SatisTarihi.ToString("yyyy-MM-dd")">
+                                        @d.DosyaNo <i class="bi bi-arrow-right-circle"></i> Sonuç Gir
+                                    </a>
+                                    <br />
+                                }
+                            }
+                        </td>
+                        <td>
+                            <form asp-controller="Komisyon" asp-action="Sil" method="post" onsubmit="return confirm('Bu komisyon oturumu silinsin mi?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@k.Id" />
+                                <input type="hidden" name="donus" value="Pazarlik" />
+                                <button class="btn btn-sm btn-outline-danger">Sil</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="10" class="text-center text-muted">Henüz kayıtlı Pazarlık/6183-86 komisyon oturumu yok.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
 
 @section Scripts {
