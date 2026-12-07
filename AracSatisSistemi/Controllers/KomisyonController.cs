@@ -64,13 +64,18 @@ namespace AracSatisSistemi.Controllers
             return View(liste);
         }
 
+        // "donus" - bu oluşturma işlemi Pazarlık ve 6183/86 ekranındaki gömülü formdan
+        // tetiklendiyse, kullanıcı Komisyon İşlemleri'ne değil geldiği Pazarlık ekranına
+        // geri döner (bkz. PazarlikController.Index, Views/Pazarlik/Index.cshtml).
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(KomisyonOturumu form, int[]? dosyaIdleri)
+        public async Task<IActionResult> Create(KomisyonOturumu form, int[]? dosyaIdleri, string? donus = null)
         {
+            IActionResult DonusSonucu() => donus == "Pazarlik" ? RedirectToAction(nameof(Index), "Pazarlik") : RedirectToAction(nameof(Index));
+
             if (!ModelState.IsValid)
             {
                 TempData["Hata"] = "Lütfen tüm zorunlu alanları doldurun (Satış Türü, Tarihi, Saati, Başkan, 1 Nolu Üye ve 2 Nolu Üye). 3 Nolu Üye opsiyoneldir.";
-                return RedirectToAction(nameof(Index));
+                return DonusSonucu();
             }
 
             // Aynı satış türü/tarihi/saatinde ikinci bir oturum eklenirse, İhale Tutanağı/Satış
@@ -81,7 +86,7 @@ namespace AracSatisSistemi.Controllers
             if (cakisanVar)
             {
                 TempData["Hata"] = $"{form.SatisTarihi:dd.MM.yyyy} tarihinde, {form.SatisSaati:hh\\:mm} saatinde, bu satış türü için zaten kayıtlı bir komisyon oturumu var. Aynı gün farklı bir oturum eklemek istiyorsanız farklı bir saat seçin.";
-                return RedirectToAction(nameof(Index));
+                return DonusSonucu();
             }
 
             _db.KomisyonOturumlari.Add(form);
@@ -99,11 +104,14 @@ namespace AracSatisSistemi.Controllers
             }
 
             TempData["Basari"] = $"{form.Id} nolu komisyon oturumu kaydedildi.";
-            return RedirectToAction(nameof(Index));
+            return DonusSonucu();
         }
 
+        // "donus" - bu silme işlemi Pazarlık ve 6183/86 ekranındaki gömülü listeden
+        // tetiklendiyse, kullanıcı Komisyon İşlemleri'ne değil geldiği Pazarlık ekranına
+        // geri döner (bkz. PazarlikController.Index, Views/Pazarlik/Index.cshtml).
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Sil(int id)
+        public async Task<IActionResult> Sil(int id, string? donus = null)
         {
             var kayit = await _db.KomisyonOturumlari.FindAsync(id);
             if (kayit != null)
@@ -114,7 +122,7 @@ namespace AracSatisSistemi.Controllers
                 await _db.SaveChangesAsync();
                 TempData["Basari"] = $"{id} nolu komisyon oturumu silindi.";
             }
-            return RedirectToAction(nameof(Index));
+            return donus == "Pazarlik" ? RedirectToAction(nameof(Index), "Pazarlik") : RedirectToAction(nameof(Index));
         }
     }
 }
