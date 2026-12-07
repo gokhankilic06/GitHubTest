@@ -179,6 +179,16 @@
     </div>
 </div>
 
+@* Access'teki yoğun ("datasheet") görünümüne yakın, derli toplu bir tablo: küçük yazı tipi,
+   dar hücre boşluğu ve tek satıra sabitlenmiş (kaydırmasız) metin - uzun bir adres/unvan
+   hücresi tüm satırı gereksiz yere uzatmasın diye. *@
+<style>
+    #tumDetayTablosu { font-size: .72rem; }
+    #tumDetayTablosu th, #tumDetayTablosu td { padding: .25rem .45rem; white-space: nowrap; vertical-align: middle; }
+    #tumDetayTablosu th { font-size: .7rem; }
+    #tumDetayTablosu .btn-sm { padding: .1rem .4rem; font-size: .7rem; }
+</style>
+
 @section Scripts {
     <script src="~/js/tablo-filtre-sirala.js"></script>
     <script>
