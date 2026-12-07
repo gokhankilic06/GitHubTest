@@ -145,8 +145,12 @@ else
 {
     <div class="card p-3 no-print">
     <div class="form-section-title">Liste</div>
+    <p class="text-muted small mb-2">
+        Her sütun başlığındaki <i class="bi bi-caret-down-fill"></i> oka tıklayarak Excel'deki gibi
+        değere göre filtreleyebilir veya A-Z/Z-A sıralayabilirsiniz.
+    </p>
     <div class="table-responsive">
-        <table class="table table-striped table-bordered align-middle">
+        <table class="table table-striped table-bordered align-middle" id="tutanakListeTablosu">
             <thead class="table-light">
                 <tr>
                     <th>Dosya No</th>
@@ -168,9 +172,9 @@ else
                         <td>@s.Plaka</td>
                         <td>@s.AracCinsi</td>
                         <td>@s.AracMarkasi</td>
-                        <td>@s.MuhammenBedel.ToString("N2", trTR)</td>
+                        <td data-sort="@s.MuhammenBedel.ToString(System.Globalization.CultureInfo.InvariantCulture)">@s.MuhammenBedel.ToString("N2", trTR)</td>
                         <td>@s.SatisTuruGorunen</td>
-                        <td>@(s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "-")</td>
+                        <td data-sort="@(s.SatisTarihi?.ToString("yyyy-MM-dd") ?? "")">@(s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "-")</td>
                         <td>
                             @if (s.HenuzSonucGirilmedi)
                             {
@@ -298,7 +302,14 @@ else
 </style>
 
 @section Scripts {
+    <script src="~/js/tablo-filtre-sirala.js" asp-append-version="true"></script>
     <script>
+        // "Liste" tablosunun son sütunu (Detay butonu) hariç tüm sütunlarda Excel benzeri
+        // filtre/sıralama - bkz. wwwroot/js/tablo-filtre-sirala.js.
+        if (document.getElementById('tutanakListeTablosu')) {
+            tabloFiltreSiralaKur('#tutanakListeTablosu', [8]);
+        }
+
         (function () {
             const form = document.getElementById('filtreFormu');
             const excelLink = document.getElementById('excelLink');
