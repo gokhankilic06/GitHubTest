@@ -297,3 +297,26 @@ a .card:hover, .card.menu-card:hover {
    yapışık durmasın diye aralarında bir miktar boşluk bırakılır. */
 .belge-bolumu { margin-bottom: 1.1rem; }
 .belge-bolumu:last-child { margin-bottom: 0; }
+
+/* Excel benzeri tablo filtresi/sıralaması (bkz. wwwroot/js/tablo-filtre-sirala.js) -
+   her sütun başlığına eklenen küçük ok butonu ve açılan filtre/sıralama menüsü. */
+.tutanak-th { white-space: nowrap; }
+.tutanak-th-label { cursor: default; }
+.tutanak-sirala-ok { font-size: .7rem; color: var(--accent); margin-right: 2px; }
+.tutanak-filtre-btn {
+    border: none; background: none; padding: 0 2px; color: #6c757d; font-size: .7rem;
+    vertical-align: middle; line-height: 1;
+}
+.tutanak-filtre-btn:hover { color: var(--accent); }
+.tutanak-filtre-btn.tutanak-filtre-aktif { color: var(--accent); }
+.tutanak-filtre-menu {
+    position: absolute; top: 100%; left: 0; z-index: 1050;
+    background: #fff; border: 1px solid #dee2e6; border-radius: .375rem;
+    box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); padding: .5rem;
+    width: 230px; white-space: normal; font-weight: 400; text-align: left;
+}
+.tutanak-filtre-sirala-secenek { padding: .25rem .4rem; border-radius: .25rem; cursor: pointer; font-size: .85rem; }
+.tutanak-filtre-sirala-secenek:hover { background: #f1f3f5; }
+.tutanak-filtre-liste { max-height: 180px; overflow-y: auto; margin-top: .4rem; }
+.tutanak-filtre-liste .form-check { font-size: .85rem; }
+.tutanak-filtre-arama { margin-top: .3rem; }
