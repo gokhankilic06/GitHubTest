@@ -11,28 +11,26 @@
         _ => t.ToString()
     };
 }
-<div class="text-center mb-1 pb-1 border-bottom">
+<div class="text-center mb-1 pb-1 border-bottom text-dark">
     <h3 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h3>
-    <h5 class="text-muted mb-0">İhale Tutanağı</h5>
+    <h5 class="mb-0 fw-bold">İHALE TUTANAĞI</h5>
 </div>
 
 <table class="tutanak-tablo">
-    <tr><td class="baslik" colspan="2">BORÇLU MÜKELLEFİN BİLGİLERİ</td><td class="baslik text-end" colspan="2">Dosya No: <strong>@d.DosyaNo</strong></td></tr>
+    <tr><td class="baslik" colspan="2">BORÇLU MÜKELLEFİN</td><td class="baslik text-end" colspan="2">Dosya No: <strong>@d.DosyaNo</strong></td></tr>
     <tr><td class="etiket">Adı Soyadı/Ünvanı</td><td colspan="3">@d.AdiSoyadiUnvani</td></tr>
-    <tr><td class="etiket">Vergi Kimlik No</td><td>@d.VergiKimlikNumarasi</td><td class="etiket">T.C. Kimlik No</td><td>@d.TCKimlikNumarasi</td></tr>
-    <tr><td class="etiket">Vergi Dairesi Adı</td><td colspan="3">@d.VergiDairesiAdi</td></tr>
-    <tr><td class="etiket">Alacaklı Vergi Dairesi</td><td colspan="3">@d.AlacakliVergiDairesi</td></tr>
+    <tr><td class="etiket">Vergi Numarası</td><td>@d.VergiKimlikNumarasi</td><td class="etiket">TC Kimlik Numarası</td><td>@d.TCKimlikNumarasi</td></tr>
+    <tr><td class="etiket">Vergi Dairesi Adı</td><td>@d.VergiDairesiAdi</td><td class="etiket">Alacaklı Vergi Dairesi</td><td>@d.AlacakliVergiDairesi</td></tr>
 </table>
 
 <table class="tutanak-tablo mt-1">
     <tr><td class="baslik" colspan="2">ARAÇ DETAYI</td><td class="baslik text-end" colspan="2">Plaka: <strong>@d.Plaka</strong></td></tr>
     <tr><td class="etiket">Cinsi</td><td>@d.AracCinsi</td><td class="etiket">Tipi</td><td>@d.AracTipi</td></tr>
     <tr><td class="etiket">Markası</td><td>@d.AracMarkasi</td><td class="etiket">Model Yılı</td><td>@d.ModelYili</td></tr>
-    <tr><td class="etiket">Renk</td><td>@d.Renk</td><td class="etiket">Muhammen Bedel</td><td>@d.MuhammenBedel.ToString("N2", trTR) TL</td></tr>
 </table>
 
 <table class="tutanak-tablo mt-1">
-    <tr><td class="baslik" colspan="4">İHALE BİLGİLERİ</td></tr>
+    <tr><td class="baslik" colspan="2">İHALE BİLGİLERİ</td><td class="baslik text-end" colspan="2">Muammen Bedeli: <strong>@d.MuhammenBedel.ToString("N2", trTR) TL</strong></td></tr>
     <tr><td class="etiket">Satış Türü</td><td colspan="3">@TurAdi(Model.GosterilecekTur)</td></tr>
     <tr><td class="etiket">İhale Tarihi / Saati</td><td colspan="3">@Model.GosterilecekTarih.ToString("dd.MM.yyyy") @(Model.SatisSaati.HasValue ? Model.SatisSaati.Value.ToString(@"hh\:mm") : "")</td></tr>
     <tr><td class="etiket">Verilen Süre</td><td colspan="3">3 Gün</td></tr>
