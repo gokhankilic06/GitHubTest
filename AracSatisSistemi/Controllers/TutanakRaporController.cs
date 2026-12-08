@@ -33,6 +33,9 @@ namespace AracSatisSistemi.Controllers
             public string? TCKimlikNumarasi { get; set; }
             public string VergiDairesiAdi { get; set; } = string.Empty;
             public string AlacakliVergiDairesi { get; set; } = string.Empty;
+            public int KdvOrani { get; set; }
+            public decimal Teminat { get; set; }
+            public decimal? SatisBedeli { get; set; }
             public string? KomisyonBaskani { get; set; }
             public string? KomisyonUye1 { get; set; }
             public string? KomisyonUye2 { get; set; }
@@ -110,6 +113,8 @@ namespace AracSatisSistemi.Controllers
                 TCKimlikNumarasi = d.TCKimlikNumarasi,
                 VergiDairesiAdi = d.VergiDairesiAdi,
                 AlacakliVergiDairesi = d.AlacakliVergiDairesi,
+                KdvOrani = d.KdvOrani,
+                Teminat = d.Teminat,
                 KomisyonBaskani = d.KomisyonBaskani,
                 KomisyonUye1 = d.KomisyonUye1,
                 KomisyonUye2 = d.KomisyonUye2,
@@ -130,6 +135,7 @@ namespace AracSatisSistemi.Controllers
                     satir.SatisTuru = s.SatisTuru;
                     satir.SatisTarihi = s.SatisTarihi;
                     satir.SatisSonucu = s.SatisSonucu;
+                    satir.SatisBedeli = s.SatisBedeli;
                     liste.Add(satir);
                     eklendi = true;
                 }
