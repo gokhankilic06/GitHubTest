@@ -1,0 +1,128 @@
+@using AracSatisSistemi.Services
+@model List<Dosya>
+@{
+    var tur = (SatisTuru)ViewBag.Tur;
+    var tarih = (DateTime)ViewBag.Tarih;
+    var turGorunen = tur == SatisTuru.IkinciSatis ? "2. SATIŞ" : "1. SATIŞ";
+    ViewData["Title"] = "Satış Öncesi Liste";
+    var trTR = new System.Globalization.CultureInfo("tr-TR");
+    string ParaFormat(decimal deger) => deger.ToString("N2", trTR);
+}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
+    <h3>Satış Öncesi Liste</h3>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> Geri</a>
+        <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
+        <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
+        <a class="btn btn-outline-success" asp-action="SatisOncesiListeExcelIndir" asp-route-tur="@((int)tur)" asp-route-tarih="@tarih.ToString("yyyy-MM-dd")"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
+    </div>
+</div>
+<p class="text-muted small no-print">
+    İhaleden önce komisyona dağıtılacak, "Satış Sonucu" ve "SB/MB" sütunları ihale sırasında elle
+    doldurulacak çıktı. Satış sonrası, dosya için sonuç Satış Sonuçlarını Gir ekranından girildikten
+    sonra <a asp-controller="TutanakRapor" asp-action="Index">Tutanak ve Raporlar</a>'daki "1/2 Satış Listesi"
+    kullanılır.
+</p>
+
+<div id="yazdirAlani" class="yatay-sayfa">
+    <div class="text-center mb-3 pb-2 border-bottom">
+        <h4 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h4>
+        <h5 class="text-muted mb-0">HACİZLİ ARAÇ @tarih.ToString("dd.MM.yyyy") TARİHLİ @turGorunen LİSTESİ</h5>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle satis-listesi-tablo">
+            <thead class="table-light">
+                <tr class="text-center">
+                    <th>SN</th>
+                    <th>DOSYA NO</th>
+                    <th>VERGİ DAİRESİ ADI</th>
+                    <th>PLAKA</th>
+                    <th>MODEL YILI MARKA/CİNSİ</th>
+                    <th>KDV</th>
+                    <th>MUAMMEN<br />BEDELİ</th>
+                    <th>%75</th>
+                    <th>TEMİNAT<br />%5</th>
+                    <th>SATIŞ<br />SONUCU</th>
+                    <th>SB/MB</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ var sira = 1; decimal muhammenToplam = 0m, yuzde75Toplam = 0m, teminatToplam = 0m; }
+                @foreach (var d in Model)
+                {
+                    var yuzde75 = Math.Round(d.MuhammenBedel * 0.75m, 2);
+                    muhammenToplam += d.MuhammenBedel;
+                    yuzde75Toplam += yuzde75;
+                    teminatToplam += d.Teminat;
+                    <tr>
+                        <td class="text-center">@sira</td>
+                        <td>@d.DosyaNo</td>
+                        <td>@VergiDairesiYardimcisi.KisaAd(d.VergiDairesiAdi)</td>
+                        <td>@d.Plaka</td>
+                        <td>@SatisOncesiListeYardimcisi.AracAdiGorunen(d)</td>
+                        <td class="text-center">%@d.KdvOrani</td>
+                        <td class="text-end">@ParaFormat(d.MuhammenBedel)</td>
+                        <td class="text-end">@ParaFormat(yuzde75)</td>
+                        <td class="text-end">@ParaFormat(d.Teminat)</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                    </tr>
+                    sira++;
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="11" class="text-center text-muted">Bu tarihte @(tur == SatisTuru.IkinciSatis ? "2." : "1.") Satış'ı bekleyen dosya yok.</td></tr>
+                }
+            </tbody>
+            @if (Model.Any())
+            {
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td colspan="6" class="text-end">TOPLAM</td>
+                        <td class="text-end">@ParaFormat(muhammenToplam)</td>
+                        <td class="text-end">@ParaFormat(yuzde75Toplam)</td>
+                        <td class="text-end">@ParaFormat(teminatToplam)</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+
+    <div class="aciklama-kutusu mt-3 p-2">
+        <strong>AÇIKLAMA:</strong> Program, listeyi bu şekilde satış öncesinde idarecilere vermeli. İhaleden
+        sonra ise satış sonucu girildiğinde, aracın satış fiyatı ve muhammen bedele oranı son sütuna
+        işlenip alt toplamlar alınır.
+    </div>
+</div>
+
+<style>
+    .yatay-sayfa { background: #fff; padding: 28px 34px; border: 1px solid #dee2e6; }
+    @@media print { .yatay-sayfa { border: none; padding: 0; } }
+    .satis-listesi-tablo { font-size: 0.82rem; }
+    .satis-listesi-tablo th { vertical-align: middle; font-weight: 700; }
+    .satis-listesi-tablo td, .satis-listesi-tablo th { padding: .45rem .5rem; }
+    .satis-listesi-tablo tfoot td { font-size: 0.85rem; }
+    .aciklama-kutusu { border: 1px solid #333; font-size: 0.78rem; }
+</style>
+
+@section Scripts {
+    <script>
+        function _pdfUret(devamEt) {
+            const alan = document.getElementById('yazdirAlani');
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('l', 'mm', 'a4');
+            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 8 }).then(devamEt);
+        }
+        function pdfOlarakKaydet() {
+            _pdfUret(pdf => pdf.save('SatisOncesiListe_@(tarih.ToString("yyyyMMdd")).pdf'));
+        }
+        function yazdirTemiz() {
+            _pdfUret(pdf => {
+                pdf.autoPrint();
+                window.open(pdf.output('bloburl'), '_blank');
+            });
+        }
+    </script>
+}
