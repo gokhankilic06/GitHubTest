@@ -3,10 +3,6 @@
     var aracListesi = (List<AracSatisSistemi.Models.Dosya>)ViewBag.AracDurumListesi;
     var satisListesi = (List<AracSatisSistemi.Models.Satis>)ViewBag.SatisSonucListesi;
     var tumDosyaNolar = (List<string>)ViewBag.TumDosyaNolar;
-    var satisGunleri = (List<DateTime>)ViewBag.SatisGunleri;
-    var birinciSayilari = (Dictionary<DateTime, int>)ViewBag.BirinciSatisSayilari;
-    var ikinciSayilari = (Dictionary<DateTime, int>)ViewBag.IkinciSatisSayilari;
-    var trTR = new System.Globalization.CultureInfo("tr-TR");
 }
 <div class="liste-baslik">
     <i class="bi bi-list-check"></i>
@@ -70,55 +66,6 @@
         }
         form.addEventListener('change', baglantiyiGuncelle);
         baglantiyiGuncelle();
-    })();
-</script>
-
-<div class="card p-3 mb-4 no-print">
-    <div class="form-section-title">Satış Öncesi Liste</div>
-    <p class="text-muted small mb-2">
-        İhaleden önce komisyona dağıtılacak, "Satış Sonucu"/"SB/MB" sütunları elle doldurulacak
-        boş bir çıktı hazırlar - Dosya Ara'nın tam tersi: tek bir dosya yerine, seçilen 1./2. Satış
-        tarihinde o türü bekleyen TÜM dosyaları listeler.
-    </p>
-    <form method="get" asp-action="SatisOncesiListe" class="row g-3 align-items-end">
-        <div class="col-md-3">
-            <label class="form-label">Satış Türü</label>
-            <select class="form-select" name="tur" id="satisOncesiTurSecim">
-                <option value="1">1. Satış</option>
-                <option value="2">2. Satış</option>
-            </select>
-        </div>
-        <div class="col-md-4">
-            <label class="form-label">Satış Tarihi</label>
-            <select class="form-select" name="tarih" id="satisOncesiTarihSecim">
-                @foreach (var gun in satisGunleri)
-                {
-                    var birinciSayi = birinciSayilari.GetValueOrDefault(gun.Date);
-                    var ikinciSayi = ikinciSayilari.GetValueOrDefault(gun.Date);
-                    <option value="@gun.ToString("yyyy-MM-dd")" data-birinci="@birinciSayi" data-ikinci="@ikinciSayi" data-etiket="@gun.ToString("dd.MM.yyyy (dddd)", trTR)">@gun.ToString("dd.MM.yyyy (dddd)", trTR)</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-3">
-            <button type="submit" class="btn btn-primary"><i class="bi bi-list-ul"></i> Listele</button>
-        </div>
-    </form>
-</div>
-
-<script>
-    (function () {
-        const turSecim = document.getElementById('satisOncesiTurSecim');
-        const tarihSecim = document.getElementById('satisOncesiTarihSecim');
-        if (!turSecim || !tarihSecim) return;
-        function secenekleriGuncelle() {
-            const sayiAlani = turSecim.value === '2' ? 'ikinci' : 'birinci';
-            Array.from(tarihSecim.options).forEach(secenek => {
-                const sayi = Number(secenek.dataset[sayiAlani] || 0);
-                secenek.textContent = `${secenek.dataset.etiket} — ${sayi} dosya bekliyor`;
-            });
-        }
-        turSecim.addEventListener('change', secenekleriGuncelle);
-        secenekleriGuncelle();
     })();
 </script>
 
