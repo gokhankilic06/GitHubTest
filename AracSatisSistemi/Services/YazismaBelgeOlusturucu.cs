@@ -143,14 +143,28 @@ namespace AracSatisSistemi.Services
             var tahsilTarihi = satis?.VerilenSure ?? (satis?.SatisTarihi ?? dosya.KayitTarihi).AddDays(3);
             var cekiciBedeli = satis?.CekiciBedeli ?? 0m;
 
-            string teminatParagrafi = teminat > 0
-                ? $"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL'den söz konusu araç için teminat olarak yatırılan {teminat.ToString("N2", TrTR)} TL tutarın mahsubundan sonra kalan {kalanSonTutar.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ile {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin {tahsilTarihi:dd.MM.yyyy} tarihi mesai bitimine kadar tahsil edilerek;"
-                : $"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ile {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin {tahsilTarihi:dd.MM.yyyy} tarihi mesai bitimine kadar tahsil edilerek;";
+            // "tutar" (kalan tutar sözcüğü) ve "ve" (KDV ile Damga Vergisi arasındaki bağlaç)
+            // idarenin standart yazı örneğinde kalın yazılıyor - bkz. ParKarisik.
+            Paragraph teminatParagrafi = teminat > 0
+                ? ParKarisik(new (string, bool)[]
+                {
+                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL'den söz konusu araç için teminat olarak yatırılan {teminat.ToString("N2", TrTR)} TL tutarın mahsubundan sonra kalan ", false),
+                    ("tutar", true),
+                    ($" {kalanSonTutar.ToString("N2", TrTR)} TL ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ", false),
+                    ("ve", true),
+                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin {tahsilTarihi:dd.MM.yyyy} tarihi mesai bitimine kadar tahsil edilerek;", false)
+                }, ilkSatirGirinti: 567)
+                : ParKarisik(new (string, bool)[]
+                {
+                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ", false),
+                    ("ve", true),
+                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin {tahsilTarihi:dd.MM.yyyy} tarihi mesai bitimine kadar tahsil edilerek;", false)
+                }, ilkSatirGirinti: 567);
 
             return new List<Paragraph>
             {
                 Bos(),
-                Par(teminatParagrafi, ilkSatirGirinti: 567),
+                teminatParagrafi,
                 Bos(),
                 Par($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması,"),
                 Par("- Aracın motorlu taşıtlar vergisi borçlarının mahsubunun yapılmasına müteakip,"),
@@ -186,6 +200,13 @@ namespace AracSatisSistemi.Services
         private static Paragraph Bos() => Par(string.Empty);
 
         private static Paragraph Par(string metin, JustificationValues? hiza = null, bool kalin = false, int? ilkSatirGirinti = null)
+            => ParKarisik(new[] { (metin, kalin) }, hiza, ilkSatirGirinti);
+
+        // Aynı paragraf içinde bazı kelimelerin (ör. "tutar", "ve") kalın, geri kalanının
+        // normal yazılması gerektiğinde kullanılır - vergi dairesine yazılan resmi yazılarda
+        // idarenin standart olarak kalın yazdığı yerleri birebir yansıtmak için (bkz.
+        // GovdeParagraflari teminat cümlesi).
+        private static Paragraph ParKarisik(IEnumerable<(string Metin, bool Kalin)> parcalar, JustificationValues? hiza = null, int? ilkSatirGirinti = null)
         {
             var pPr = new ParagraphProperties(
                 new Justification { Val = hiza ?? JustificationValues.Both },
@@ -195,11 +216,14 @@ namespace AracSatisSistemi.Services
                 pPr.Append(new Indentation { FirstLine = ilkSatirGirinti.Value.ToString() });
             }
 
-            var rPr = new RunProperties(new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman" }, new FontSize { Val = "24" });
-            if (kalin) rPr.Append(new Bold());
-
-            var run = new Run(rPr, new Text(metin) { Space = SpaceProcessingModeValues.Preserve });
-            return new Paragraph(pPr, run);
+            var paragraf = new Paragraph(pPr);
+            foreach (var (metin, kalin) in parcalar)
+            {
+                var rPr = new RunProperties(new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman" }, new FontSize { Val = "24" });
+                if (kalin) rPr.Append(new Bold());
+                paragraf.Append(new Run(rPr, new Text(metin) { Space = SpaceProcessingModeValues.Preserve }));
+            }
+            return paragraf;
         }
     }
 }
