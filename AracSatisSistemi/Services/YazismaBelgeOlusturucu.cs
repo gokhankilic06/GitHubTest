@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 using AracSatisSistemi.Models;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -142,25 +143,22 @@ namespace AracSatisSistemi.Services
             var kalanSonTutar = teminat > 0 ? satisBedeli - teminat : satisBedeli;
             var cekiciBedeli = satis?.CekiciBedeli ?? 0m;
 
-            // "tutar" (kalan tutar sözcüğü), "ve" (KDV ile Damga Vergisi arasındaki bağlaç) ve
-            // son tahsil tarihi idarenin standart yazı örneğinde kalın yazılıyor - bkz. ParKarisik.
+            // "söz konusu araç için teminat olarak yatırılan ... tutarın mahsubundan sonra
+            // kalan tutar" tüm öbeği (teminat mahsubu cümlesi) ve son tahsil tarihi idarenin
+            // standart yazı örneğinde kalın yazılıyor - bkz. ParKarisik.
             var tahsilTarihiMetni = tahsilTarihi.ToString("dd.MM.yyyy", TrTR);
             Paragraph teminatParagrafi = teminat > 0
                 ? ParKarisik(new (string, bool)[]
                 {
-                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL'den söz konusu araç için teminat olarak yatırılan {teminat.ToString("N2", TrTR)} TL tutarın mahsubundan sonra kalan ", false),
-                    ("tutar", true),
-                    ($" {kalanSonTutar.ToString("N2", TrTR)} TL ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ", false),
-                    ("ve", true),
-                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
+                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL'den ", false),
+                    ($"söz konusu araç için teminat olarak yatırılan {teminat.ToString("N2", TrTR)} TL tutarın mahsubundan sonra kalan tutar", true),
+                    ($" {kalanSonTutar.ToString("N2", TrTR)} TL ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ve {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
                     (tahsilTarihiMetni, true),
                     (" tarihi mesai bitimine kadar tahsil edilerek;", false)
                 }, ilkSatirGirinti: 567)
                 : ParKarisik(new (string, bool)[]
                 {
-                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ", false),
-                    ("ve", true),
-                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
+                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ve {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
                     (tahsilTarihiMetni, true),
                     (" tarihi mesai bitimine kadar tahsil edilerek;", false)
                 }, ilkSatirGirinti: 567);
@@ -170,11 +168,26 @@ namespace AracSatisSistemi.Services
                 Bos(),
                 teminatParagrafi,
                 Bos(),
-                Par($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması,"),
-                Par("- Aracın motorlu taşıtlar vergisi borçlarının mahsubunun yapılmasına müteakip,"),
-                Par("- Aracın alıcısı adına tescili için ilgili noterliğe gerekli yazışmaların yapılması,"),
-                Par("- Aracın bulunduğu otoparktan çıkarılması için ilgili otoparka yazı yazılması,"),
-                Par("- Aracın otoparkta kaldığı süre ile ilgili olarak TÜVTÜRK'e gerekli yazışmaların yapılması ve yazıların birer suretinin alıcıya verilmesi gerekmektedir."),
+                Par($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması,", kalin: true),
+                Par("- Aracın motorlu taşıtlar vergisi borçlarının mahsubunun yapılmasına müteakip,", kalin: true),
+                ParKarisik(new (string, bool, bool)[]
+                {
+                    ("- Aracın alıcısı adına tescili için ", false, false),
+                    ("ilgili noterliğe", true, true),
+                    (" gerekli yazışmaların yapılması,", false, false)
+                }),
+                ParKarisik(new (string, bool, bool)[]
+                {
+                    ("- Aracın bulunduğu otoparktan çıkarılması için ", false, false),
+                    ("ilgili otoparka", true, true),
+                    (" yazı yazılması,", false, false)
+                }),
+                ParKarisik(new (string, bool)[]
+                {
+                    ("- Aracın otoparkta kaldığı süre ile ilgili olarak ", false),
+                    ("TÜVTÜRK", true),
+                    ("'e gerekli yazışmaların yapılması ve yazıların birer suretinin alıcıya verilmesi gerekmektedir.", false)
+                }),
                 Bos(),
                 Par("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirinti: 567)
             };
@@ -211,6 +224,11 @@ namespace AracSatisSistemi.Services
         // idarenin standart olarak kalın yazdığı yerleri birebir yansıtmak için (bkz.
         // GovdeParagraflari teminat cümlesi).
         private static Paragraph ParKarisik(IEnumerable<(string Metin, bool Kalin)> parcalar, JustificationValues? hiza = null, int? ilkSatirGirinti = null)
+            => ParKarisik(parcalar.Select(p => (p.Metin, p.Kalin, false)), hiza, ilkSatirGirinti);
+
+        // Bazı kelimelerin (ör. "ilgili noterliğe", "ilgili otoparka") kalın VE altı çizili
+        // olması gerektiğinde kullanılır - bkz. GovdeParagraflari bülten listesi.
+        private static Paragraph ParKarisik(IEnumerable<(string Metin, bool Kalin, bool AltiCizili)> parcalar, JustificationValues? hiza = null, int? ilkSatirGirinti = null)
         {
             var pPr = new ParagraphProperties(
                 new Justification { Val = hiza ?? JustificationValues.Both },
@@ -221,10 +239,11 @@ namespace AracSatisSistemi.Services
             }
 
             var paragraf = new Paragraph(pPr);
-            foreach (var (metin, kalin) in parcalar)
+            foreach (var (metin, kalin, altiCizili) in parcalar)
             {
                 var rPr = new RunProperties(new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman" }, new FontSize { Val = "24" });
                 if (kalin) rPr.Append(new Bold());
+                if (altiCizili) rPr.Append(new Underline { Val = UnderlineValues.Single });
                 paragraf.Append(new Run(rPr, new Text(metin) { Space = SpaceProcessingModeValues.Preserve }));
             }
             return paragraf;
