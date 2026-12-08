@@ -6,6 +6,15 @@
     var vergiDaireleriListesi = (List<string>)ViewBag.VergiDaireleriListesi;
     var trTR = new System.Globalization.CultureInfo("tr-TR");
     var tutanakTuru = (string)ViewBag.TutanakTuru;
+    string ParaFormat(decimal deger) => deger.ToString("N2", trTR);
+    string ListeBasligi(string tur) => tur switch
+    {
+        "1satis" => "1. SATIŞ LİSTESİ",
+        "2satis" => "2. SATIŞ LİSTESİ",
+        "pazarlik" => "PAZARLIKTAKİ ARAÇLAR LİSTESİ",
+        "6183" => "6183/86 TEK SATIŞ LİSTESİ",
+        _ => "SATIŞ LİSTESİ"
+    };
 }
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
     <h3>Tutanak ve Raporlar</h3>
@@ -218,71 +227,78 @@ else
     }
     else
     {
-        @* Henüz sonuçlanmamış ("Bekliyor") satırlar ile hiçbir satış türüne ait olmayan
-           (ör. hiç satışa çıkmadan doğrudan Alıcıya Terk ile kapatılmış bir dosyanın "-"
-           bilgi satırı) için resmi İhale Tutanağı belgesi üretilmez - bu belge yalnızca
-           gerçekleşmiş bir ihale/satış sonucunu kayıt altına alır. *@
-        @foreach (var s in Model.Where(s => !s.HenuzSonucGirilmedi && s.SatisTuru.HasValue))
-        {
-            <div class="tutanak-blok">
-                <div class="text-center mb-2">
-                    <h5 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h5>
-                    <h6 class="mb-0">İHALE TUTANAĞI</h6>
-                </div>
-
-                <table class="tutanak-tablo">
-                    <tr><td class="baslik" colspan="2">BORÇLU MÜKELLEFİN:</td><td class="baslik text-end" colspan="2">Dosya No: <strong>@s.DosyaNo</strong></td></tr>
-                    <tr><td class="etiket">Adı Soyadı/Ünvanı</td><td colspan="3">@s.AdiSoyadiUnvani</td></tr>
-                    <tr><td class="etiket">Vergi Numarası</td><td>@s.VergiKimlikNumarasi</td><td class="etiket">TC Kimlik Numarası</td><td>@s.TCKimlikNumarasi</td></tr>
-                    <tr><td class="etiket">Vergi Dairesi Adı</td><td>@s.VergiDairesiAdi</td><td class="etiket">Alacaklı Vergi Dairesi</td><td>@s.AlacakliVergiDairesi</td></tr>
-                </table>
-
-                <table class="tutanak-tablo mt-2">
-                    <tr><td class="baslik" colspan="2">ARAÇ DETAYI:</td><td class="baslik text-end" colspan="2">Plaka: <strong>@s.Plaka</strong></td></tr>
-                    <tr><td class="etiket">Cinsi</td><td>@s.AracCinsi</td><td class="etiket">Tipi</td><td>@s.AracTipi</td></tr>
-                    <tr><td class="etiket">Markası</td><td>@s.AracMarkasi</td><td class="etiket">Model Yılı</td><td>@s.ModelYili</td></tr>
-                </table>
-
-                <table class="tutanak-tablo mt-2">
-                    <tr><td class="baslik" colspan="2">İHALE BİLGİLERİ:</td><td class="baslik text-end" colspan="2">Muhammen Bedeli: <strong>@s.MuhammenBedel.ToString("N2", trTR) TL</strong></td></tr>
-                    <tr><td class="etiket">Satış Türü</td><td colspan="3">@s.SatisTuruGorunen</td></tr>
-                    <tr><td class="etiket">İhale Tarihi / Saati</td><td colspan="3">@(s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "-") @(s.SatisSaati.HasValue ? s.SatisSaati.Value.ToString(@"hh\:mm") : "")</td></tr>
-                    <tr><td class="etiket">Verilen Süre</td><td colspan="3">3 Gün</td></tr>
-                </table>
-
-                <p class="tutanak-paragraf mt-2">
-                    Yukarıda detay bilgileri bulunan haczedilen menkul malın, yapılan ihaleye iştirak eden kişilerden
-                    en yüksek bedeli teklif eden, aşağıda adı soyadı ve imzası bulunan şahsa ihale edildiğine ilişkin tutanaktır.
-                </p>
-
-                <table class="tutanak-tablo">
-                    <tr class="baslik">
-                        <td>Adı ve Soyadı (Ünvanı)</td>
-                        <td>TC Kimlik No / Vergi Kimlik No</td>
-                        <td>İrtibat Adresi</td>
-                        <td>Satış Bedeli</td>
-                        <td>İmzası</td>
-                    </tr>
-                    <tr><td style="height:28px;">&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-                    <tr><td style="height:28px;">&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-                </table>
-
-                <div class="text-center mt-3 mb-2 fw-bold">SATIŞ KOMİSYONU</div>
-                <div class="row text-center">
-                    <div class="col"><div class="imza-cizgi">@s.KomisyonUye1</div><span class="small text-muted">ÜYE</span></div>
-                    <div class="col"><div class="imza-cizgi">@s.KomisyonUye2</div><span class="small text-muted">ÜYE</span></div>
-                    @if (!string.IsNullOrWhiteSpace(s.KomisyonUye3))
-                    {
-                        <div class="col"><div class="imza-cizgi">@s.KomisyonUye3</div><span class="small text-muted">ÜYE</span></div>
-                    }
-                    <div class="col"><div class="imza-cizgi">@s.KomisyonBaskani</div><span class="small text-muted">BAŞKAN</span></div>
-                </div>
+        @* "1 Satış Listesi" / "2 Satış Listesi" / "Pazarlıktaki Araçlar" / "6183/86 Tek Satış":
+           bunlar birer İhale Tutanağı değil, Dosya Ara/Listele'deki "Satış Öncesi Liste" ile
+           aynı tabloyu kullanan, satış SONUCU girildikten sonraki hali olan tek sayfalık,
+           yatay bir dosya LİSTESİdir (bkz. Views/Dosya/SatisOncesiListe.cshtml'deki "Satış
+           sonrası... '1/2 Satış Listesi' kullanılır" notu) - ekrandaki "Liste" tablosuyla
+           birebir aynı satırları gösterir. *@
+        <div class="tutanak-blok">
+            <div class="text-center mb-3 pb-2 border-bottom">
+                <h4 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h4>
+                <h5 class="mb-0 fw-bold">@ListeBasligi(tutanakTuru)</h5>
             </div>
-        }
-        @if (!Model.Any())
-        {
-            <p class="text-muted text-center">Kriterlere uyan kayıt bulunamadı.</p>
-        }
+
+            <table class="table table-bordered table-sm align-middle satis-listesi-tablo">
+                <thead class="table-light">
+                    <tr class="text-center">
+                        <th>SN</th>
+                        <th>DOSYA NO</th>
+                        <th>VERGİ DAİRESİ ADI</th>
+                        <th>PLAKA</th>
+                        <th>MODEL YILI MARKA/CİNSİ</th>
+                        <th>KDV</th>
+                        <th>MUAMMEN<br />BEDELİ</th>
+                        <th>%75</th>
+                        <th>TEMİNAT<br />%5</th>
+                        <th>SATIŞ<br />TARİHİ</th>
+                        <th>SATIŞ<br />SONUCU</th>
+                        <th>SB/MB</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ var sira = 1; decimal muhammenToplam = 0m, yuzde75Toplam = 0m, teminatToplam = 0m; }
+                    @foreach (var s in Model)
+                    {
+                        var yuzde75 = Math.Round(s.MuhammenBedel * 0.75m, 2);
+                        muhammenToplam += s.MuhammenBedel;
+                        yuzde75Toplam += yuzde75;
+                        teminatToplam += s.Teminat;
+                        <tr>
+                            <td class="text-center">@sira</td>
+                            <td>@s.DosyaNo</td>
+                            <td>@s.VergiDairesiAdi</td>
+                            <td>@s.Plaka</td>
+                            <td>@s.ModelYili @s.AracMarkasi (@s.AracCinsi)</td>
+                            <td class="text-center">%@s.KdvOrani</td>
+                            <td class="text-end">@ParaFormat(s.MuhammenBedel)</td>
+                            <td class="text-end">@ParaFormat(yuzde75)</td>
+                            <td class="text-end">@ParaFormat(s.Teminat)</td>
+                            <td class="text-center">@(s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "-")</td>
+                            <td>@(s.HenuzSonucGirilmedi ? "Bekliyor" : s.SonucGorunen)</td>
+                            <td class="text-end">@(s.SatisBedeli.HasValue && s.MuhammenBedel > 0 ? ParaFormat(s.SatisBedeli.Value) + " (%" + Math.Round(s.SatisBedeli.Value / s.MuhammenBedel * 100, 0) + ")" : "-")</td>
+                        </tr>
+                        sira++;
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="12" class="text-center text-muted">Kriterlere uyan kayıt bulunamadı.</td></tr>
+                    }
+                </tbody>
+                @if (Model.Any())
+                {
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="6" class="text-end">TOPLAM</td>
+                            <td class="text-end">@ParaFormat(muhammenToplam)</td>
+                            <td class="text-end">@ParaFormat(yuzde75Toplam)</td>
+                            <td class="text-end">@ParaFormat(teminatToplam)</td>
+                            <td colspan="3"></td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
     }
 </div>
 
@@ -295,6 +311,10 @@ else
     .tutanak-tablo td.baslik { font-weight: 700; background: #eaeaea; }
     .tutanak-paragraf { font-size: 0.8rem; }
     .imza-cizgi { border-top: 1px solid #333; margin: 2.5rem 1rem 0.25rem 1rem; padding-top: 0.25rem; min-height: 1.2rem; }
+    .satis-listesi-tablo { font-size: 0.82rem; }
+    .satis-listesi-tablo th { vertical-align: middle; font-weight: 700; }
+    .satis-listesi-tablo td, .satis-listesi-tablo th { padding: .45rem .5rem; }
+    .satis-listesi-tablo tfoot td { font-size: 0.85rem; }
 
     @@media print {
         #yazdirmaAlani { display: block !important; }
@@ -356,7 +376,8 @@ else
             alan.style.display = 'block';
 
             const { jsPDF } = window.jspdf;
-            const pdf = new jsPDF('p', 'mm', 'a4');
+            const ihaleMi = '@tutanakTuru' === 'ihale';
+            const pdf = new jsPDF(ihaleMi ? 'p' : 'l', 'mm', 'a4');
 
             let zincir = Promise.resolve();
             bloklar.forEach((blok, i) => {
