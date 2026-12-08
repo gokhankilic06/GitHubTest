@@ -44,6 +44,7 @@ namespace AracSatisSistemi.Controllers
             ViewBag.DvTutari = veri.DvTutari;
             ViewBag.ToplamTutar = veri.ToplamTutar;
             ViewBag.OtoparkTutari = veri.OtoparkTutari;
+            ViewBag.CekiciBedeli = veri.CekiciBedeli;
             ViewBag.KalanTutar = veri.KalanTutar;
 
             var mevcutIndex = tumDosyaNolar.IndexOf(dosyaNo);
@@ -67,7 +68,7 @@ namespace AracSatisSistemi.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            var belge = YazismaBelgeOlusturucu.VergiDairesiYazisiOlustur(veri.Dosya, veri.Satis, veri.KdvTutari, veri.DvTutari, veri.ToplamTutar, veri.OtoparkTutari);
+            var belge = YazismaBelgeOlusturucu.VergiDairesiYazisiOlustur(veri.Dosya, veri.Satis, veri.KdvTutari, veri.DvTutari, veri.ToplamTutar, veri.OtoparkTutari, veri.TahsilTarihi);
             var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_{veri.Dosya.VergiDairesiAdi}_Yazi.docx";
             return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
         }
@@ -81,7 +82,7 @@ namespace AracSatisSistemi.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            var belge = YazismaBelgeOlusturucu.UstYaziOlustur(veri.Dosya, veri.Satis, veri.KdvTutari, veri.DvTutari, veri.ToplamTutar, veri.OtoparkTutari);
+            var belge = YazismaBelgeOlusturucu.UstYaziOlustur(veri.Dosya, veri.Satis, veri.KdvTutari, veri.DvTutari, veri.ToplamTutar, veri.OtoparkTutari, veri.TahsilTarihi);
             var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_UstYazi.docx";
             return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
         }
