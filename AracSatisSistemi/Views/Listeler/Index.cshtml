@@ -2,6 +2,7 @@
     ViewData["Title"] = "Yazışmalar ve Listeler";
     var aracListesi = (List<AracSatisSistemi.Models.Dosya>)ViewBag.AracDurumListesi;
     var satisListesi = (List<AracSatisSistemi.Models.Satis>)ViewBag.SatisSonucListesi;
+    var tumDosyaNolar = (List<string>)ViewBag.TumDosyaNolar;
 }
 <div class="liste-baslik">
     <i class="bi bi-list-check"></i>
@@ -10,6 +11,16 @@
 
 <div class="card p-3 mb-4 no-print">
     <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label">Dosya Ara</label>
+            <input class="form-control" name="dosyaNo" value="@ViewBag.DosyaNo" list="dosyaNoListesi" placeholder="Dosya No (ör. 2026/0001)" autocomplete="off" />
+            <datalist id="dosyaNoListesi">
+                @foreach (var no in tumDosyaNolar)
+                {
+                    <option value="@no"></option>
+                }
+            </datalist>
+        </div>
         <div class="col-md-3">
             <label class="form-label">Satış Türü</label>
             <select class="form-select" name="satisTuru">
@@ -62,7 +73,7 @@
     <div class="form-section-title">Araç Durum Listesi</div>
     <div class="table-responsive">
         <table class="table table-sm table-striped table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th>Dosya No</th><th>Plaka</th><th>Marka/Cins</th><th>Adı Soyadı</th><th>Genel Durum</th><th>Durum</th><th>Muhammen Bedel</th></tr></thead>
+            <thead class="table-light"><tr><th>Dosya No</th><th>Plaka</th><th>Marka/Cins</th><th>Adı Soyadı</th><th>Genel Durum</th><th>Durum</th><th>Muhammen Bedel</th><th class="no-print"></th></tr></thead>
             <tbody>
             @foreach (var d in aracListesi)
             {
@@ -74,11 +85,15 @@
                     <td><span class="badge @d.DurumRozetSinifi">@d.GenelDurumGorunen</span></td>
                     <td><span class="durum-rozet durum-@d.Durum">@d.DurumGorunenAd</span></td>
                     <td>@d.MuhammenBedel.ToString("N2") TL</td>
+                    <td class="no-print text-end">
+                        <a class="btn btn-sm btn-outline-dark" asp-controller="Yazisma" asp-action="VergiDairesiYazisiIndir" asp-route-dosyaNo="@d.DosyaNo" title="İç Yazışma"><i class="bi bi-envelope"></i></a>
+                        <a class="btn btn-sm btn-outline-secondary" asp-controller="Yazisma" asp-action="Index" asp-route-dosyaNo="@d.DosyaNo" asp-route-otomatikPdf="true" title="PDF Olarak Kaydet"><i class="bi bi-file-earmark-pdf"></i></a>
+                    </td>
                 </tr>
             }
             @if (!aracListesi.Any())
             {
-                <tr><td colspan="7" class="text-center text-muted">Kayıt bulunamadı.</td></tr>
+                <tr><td colspan="8" class="text-center text-muted">Kayıt bulunamadı.</td></tr>
             }
             </tbody>
         </table>

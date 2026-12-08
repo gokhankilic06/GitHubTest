@@ -13,15 +13,18 @@ namespace AracSatisSistemi.Controllers
 
         // Araç Durum Listesi + Satış Sonuç Listesi
         // "Satış türü ve/veya tarih seçilerek liste alınabilmeli" gereksinimi.
-        public async Task<IActionResult> Index(SatisTuru? satisTuru, DateTime? baslangic, DateTime? bitis, string? durumFiltre)
+        public async Task<IActionResult> Index(SatisTuru? satisTuru, DateTime? baslangic, DateTime? bitis, string? durumFiltre, string? dosyaNo)
         {
             ViewBag.SatisTuru = satisTuru;
             ViewBag.Baslangic = baslangic?.ToString("yyyy-MM-dd");
             ViewBag.Bitis = bitis?.ToString("yyyy-MM-dd");
             ViewBag.DurumFiltre = durumFiltre;
+            ViewBag.DosyaNo = dosyaNo;
+            ViewBag.TumDosyaNolar = await _db.Dosyalar.OrderByDescending(d => d.DosyaNo).Select(d => d.DosyaNo).ToListAsync();
 
             // Araç Durum Listesi: tüm dosyalar (durumuna / aktif-pasif ayrımına göre)
             var dosyaSorgu = _db.Dosyalar.AsQueryable();
+            if (!string.IsNullOrWhiteSpace(dosyaNo)) dosyaSorgu = dosyaSorgu.Where(d => d.DosyaNo == dosyaNo);
             if (baslangic.HasValue) dosyaSorgu = dosyaSorgu.Where(d => d.KayitTarihi >= baslangic.Value);
             if (bitis.HasValue) dosyaSorgu = dosyaSorgu.Where(d => d.KayitTarihi <= bitis.Value);
             if (durumFiltre == "aktif")
@@ -36,8 +39,9 @@ namespace AracSatisSistemi.Controllers
             }
             ViewBag.AracDurumListesi = await dosyaSorgu.OrderByDescending(d => d.KayitTarihi).ToListAsync();
 
-            // Satış Sonuç Listesi: satış türü / tarih aralığına göre filtrelenmiş satışlar
+            // Satış Sonuç Listesi: satış türü / tarih aralığına / dosya no'ya göre filtrelenmiş satışlar
             var satisSorgu = _db.Satislar.Include(s => s.Dosya).AsQueryable();
+            if (!string.IsNullOrWhiteSpace(dosyaNo)) satisSorgu = satisSorgu.Where(s => s.Dosya!.DosyaNo == dosyaNo);
             if (satisTuru.HasValue) satisSorgu = satisSorgu.Where(s => s.SatisTuru == satisTuru.Value);
             if (baslangic.HasValue) satisSorgu = satisSorgu.Where(s => s.SatisTarihi >= baslangic.Value);
             if (bitis.HasValue) satisSorgu = satisSorgu.Where(s => s.SatisTarihi <= bitis.Value);
@@ -47,9 +51,10 @@ namespace AracSatisSistemi.Controllers
         }
 
         // Filtrelenmiş listeleri (Araç Durum Listesi + Satış Sonuç Listesi) Excel olarak indirir.
-        public async Task<IActionResult> ExcelIndir(SatisTuru? satisTuru, DateTime? baslangic, DateTime? bitis, string? durumFiltre)
+        public async Task<IActionResult> ExcelIndir(SatisTuru? satisTuru, DateTime? baslangic, DateTime? bitis, string? durumFiltre, string? dosyaNo)
         {
             var dosyaSorgu = _db.Dosyalar.AsQueryable();
+            if (!string.IsNullOrWhiteSpace(dosyaNo)) dosyaSorgu = dosyaSorgu.Where(d => d.DosyaNo == dosyaNo);
             if (baslangic.HasValue) dosyaSorgu = dosyaSorgu.Where(d => d.KayitTarihi >= baslangic.Value);
             if (bitis.HasValue) dosyaSorgu = dosyaSorgu.Where(d => d.KayitTarihi <= bitis.Value);
             if (durumFiltre == "aktif")
@@ -65,6 +70,7 @@ namespace AracSatisSistemi.Controllers
             var aracListesi = await dosyaSorgu.OrderByDescending(d => d.KayitTarihi).ToListAsync();
 
             var satisSorgu = _db.Satislar.Include(s => s.Dosya).AsQueryable();
+            if (!string.IsNullOrWhiteSpace(dosyaNo)) satisSorgu = satisSorgu.Where(s => s.Dosya!.DosyaNo == dosyaNo);
             if (satisTuru.HasValue) satisSorgu = satisSorgu.Where(s => s.SatisTuru == satisTuru.Value);
             if (baslangic.HasValue) satisSorgu = satisSorgu.Where(s => s.SatisTarihi >= baslangic.Value);
             if (bitis.HasValue) satisSorgu = satisSorgu.Where(s => s.SatisTarihi <= bitis.Value);

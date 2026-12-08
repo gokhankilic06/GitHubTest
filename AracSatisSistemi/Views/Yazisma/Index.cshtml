@@ -157,5 +157,14 @@ else
         function pdfOlarakKaydet() {
             _pdfUret(pdf => pdf.save('Yazisma_@(dosyaNoTemiz).pdf'));
         }
+
+        // Yazışmalar ve Listeler ekranındaki "PDF" bağlantısından ?otomatikPdf=true ile
+        // gelinirse, sayfa açılır açılmaz PDF indirme otomatik tetiklenir - iki ekran arasında
+        // ayrıca tıklamaya gerek kalmasın diye (bkz. TutanakRapor/SatisKarari.cshtml'deki
+        // otomatikYazdir ile aynı desen).
+        @if (Context.Request.Query["otomatikPdf"] == "true")
+        {
+            <text>pdfOlarakKaydet();</text>
+        }
     </script>
 }
