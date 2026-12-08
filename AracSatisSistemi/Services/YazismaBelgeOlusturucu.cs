@@ -13,7 +13,7 @@ namespace AracSatisSistemi.Services
     {
         private static readonly CultureInfo TrTR = new("tr-TR");
 
-        public static byte[] VergiDairesiYazisiOlustur(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari)
+        public static byte[] VergiDairesiYazisiOlustur(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari, DateTime tahsilTarihi)
         {
             // Not: Belgede başlık (hitap/adres bloğu) ve "İlgi" satırı kasıtlı olarak yok -
             // yalnızca açılış cümlesi ve gövde metni kullanılır.
@@ -22,10 +22,10 @@ namespace AracSatisSistemi.Services
                 Par(AcilisCumlesiDogrudan(dosya, satis, kdvTutari, dvTutari, toplamTutar), ilkSatirGirinti: 567)
             };
 
-            return BelgeOlustur(acilisParagraflari, GovdeParagraflari(dosya, satis, kdvTutari, dvTutari, otoparkTutari));
+            return BelgeOlustur(acilisParagraflari, GovdeParagraflari(dosya, satis, kdvTutari, dvTutari, otoparkTutari, tahsilTarihi));
         }
 
-        public static byte[] UstYaziOlustur(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari)
+        public static byte[] UstYaziOlustur(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari, DateTime tahsilTarihi)
         {
             // Not: Belgede başlık (T.C./Gelir İdaresi Başkanlığı/hitap bloğu), "Sayı"/"Konu"
             // ve "İlgi" satırları kasıtlı olarak yok - yalnızca açılış cümlesi ve gövde metni
@@ -35,7 +35,7 @@ namespace AracSatisSistemi.Services
                 Par(AcilisCumlesiUstYazi(dosya, satis, kdvTutari, dvTutari, toplamTutar), ilkSatirGirinti: 567)
             };
 
-            return BelgeOlustur(acilisParagraflari, GovdeParagraflari(dosya, satis, kdvTutari, dvTutari, otoparkTutari));
+            return BelgeOlustur(acilisParagraflari, GovdeParagraflari(dosya, satis, kdvTutari, dvTutari, otoparkTutari, tahsilTarihi));
         }
 
         // KEYS Şablon 2: 6183/86 Tek Satış Tarih Talep Yazısı. 1. ve/veya 2. Satış'ta (ya da
@@ -135,12 +135,11 @@ namespace AracSatisSistemi.Services
             return $"{dosya.VergiDairesiAdi}'nün {borcluNo} vergi kimlik numarasında kayıtlı {dosya.AdiSoyadiUnvani}'a ait {dosya.Plaka} plakalı {dosya.ModelYili} model {dosya.AracMarkasi} marka araç {satisTarihi} tarihinde {AliciBilgisi(satis)}'ya {satisBedeli.ToString("N2", TrTR)} TL + (%{dosya.KdvOrani.ToString("0.00", TrTR)}) {kdvTutari.ToString("N2", TrTR)} TL KDV + (%{DvOraniYuzde(dosya)}) {dvTutari.ToString("N2", TrTR)} TL Damga Vergisi olmak üzere toplam {toplamTutar.ToString("N2", TrTR)} TL ({SayiYaziCevirici.TutarYaziyla(toplamTutar)}) bedelle satılmıştır.";
         }
 
-        private static List<Paragraph> GovdeParagraflari(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal otoparkTutari)
+        private static List<Paragraph> GovdeParagraflari(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal otoparkTutari, DateTime tahsilTarihi)
         {
             var satisBedeli = satis?.SatisBedeli ?? 0m;
             var teminat = dosya.Teminat;
             var kalanSonTutar = teminat > 0 ? satisBedeli - teminat : satisBedeli;
-            var tahsilTarihi = satis?.VerilenSure ?? (satis?.SatisTarihi ?? dosya.KayitTarihi).AddDays(3);
             var cekiciBedeli = satis?.CekiciBedeli ?? 0m;
 
             // "tutar" (kalan tutar sözcüğü), "ve" (KDV ile Damga Vergisi arasındaki bağlaç) ve

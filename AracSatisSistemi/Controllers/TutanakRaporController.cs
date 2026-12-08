@@ -384,10 +384,10 @@ namespace AracSatisSistemi.Controllers
             Yaz("Alıcı Adresi", satis.Adres);
             Yaz("Alıcı Vergi Kimlik No", satis.AliciVKN);
             Yaz("Alıcı TC Kimlik No", satis.AliciTCKN);
-            Yaz("Vade Tarihi", satis.VerilenSure?.ToString("dd.MM.yyyy"));
+            Yaz("Vade Tarihi", veri.TahsilTarihi.ToString("dd.MM.yyyy"));
             Yaz("Faturayı Kesecek Otopark", satis.FaturayiKesenOtopark);
             Yaz("Otopark Ücreti (TL)", veri.OtoparkTutari);
-            Yaz("Çekici Bedeli (TL)", satis.CekiciBedeli);
+            Yaz("Çekici Bedeli (TL)", veri.CekiciBedeli);
             ws.Columns().AdjustToContents();
 
             using var stream = new MemoryStream();

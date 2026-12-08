@@ -15,7 +15,9 @@ namespace AracSatisSistemi.Data
         decimal DvTutari,
         decimal ToplamTutar,
         decimal OtoparkTutari,
-        decimal KalanTutar);
+        decimal CekiciBedeli,
+        decimal KalanTutar,
+        DateTime TahsilTarihi);
 
     public static class SatisMaliOzetHesaplayici
     {
@@ -50,14 +52,39 @@ namespace AracSatisSistemi.Data
             decimal kdvTutari = Math.Round(satisBedeli * dosya.KdvOrani / 100m, 2);
             decimal dvTutari = Math.Round(satisBedeli * dosya.DamgaVergisiOrani / 1000m, 2);
             decimal toplamTutar = satisBedeli + kdvTutari + dvTutari;
+            decimal cekiciBedeli = satis?.CekiciBedeli ?? 0m;
             decimal otoparkTutari = satis != null
                 ? OtoparkHesaplayici.OtoparkTavaniUygula(
                     OtoparkHesaplayici.OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, genelAyar),
-                    satis.CekiciBedeli ?? 0m, satis.SatisBedeli)
+                    cekiciBedeli, satis.SatisBedeli)
                 : 0m;
-            decimal kalanTutar = satisBedeli - otoparkTutari;
+            // Kalan tutar, otopark ücretinin yanı sıra çekici bedelini de düşer - aksi halde
+            // bu ekranda (ve ondan üretilen belgelerde) gösterilen tutar, alıcıya gerçekte
+            // kalacak tutardan çekici bedeli kadar yüksek görünürdü.
+            decimal kalanTutar = satisBedeli - otoparkTutari - cekiciBedeli;
 
-            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, kalanTutar);
+            // Alıcı Ödeme Bilgileri ekranından henüz "Verilen Süre" girilmemişse, Yazışma
+            // belgelerinde ve Satış Kararı'nda gösterilecek tahsil/vade tarihi önerisi burada
+            // da (AliciOdemeController.Gir'deki ile birebir aynı) 3 iş günü (hafta sonu ve
+            // resmi tatiller hariç) üzerinden hesaplanır - önceden burada sadece +3 takvim
+            // günü kullanılıyordu, bu da hafta sonuna denk gelen satışlarda yanlış (gerçekte
+            // iş günleriyle hesaplanacak) bir tarih göstermesine yol açıyordu.
+            DateTime tahsilTarihi;
+            if (satis?.VerilenSure.HasValue == true)
+            {
+                tahsilTarihi = satis.VerilenSure.Value;
+            }
+            else if (satis != null)
+            {
+                var resmiTatiller = await db.ResmiTatiller.Select(t => t.Tarih.Date).ToListAsync();
+                tahsilTarihi = IhaleTarihHesaplayici.IsGunuEkle(satis.SatisTarihi, 3, resmiTatiller);
+            }
+            else
+            {
+                tahsilTarihi = dosya.KayitTarihi.AddDays(3);
+            }
+
+            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, cekiciBedeli, kalanTutar, tahsilTarihi);
         }
     }
 }

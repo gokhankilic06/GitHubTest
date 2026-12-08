@@ -80,7 +80,7 @@
         <tr><td class="etiket">Adı Soyadı/Ünvanı</td><td colspan="3">@satis.AliciAdiSoyadi</td></tr>
         <tr><td class="etiket">Adresi</td><td colspan="3">@satis.Adres</td></tr>
         <tr><td class="etiket">Vergi Kimlik No</td><td>@satis.AliciVKN</td><td class="etiket">TC Kimlik No</td><td>@satis.AliciTCKN</td></tr>
-        <tr><td class="etiket">Verilen Süre</td><td>3 Gün</td><td class="etiket">Vade Tarihi</td><td>@(satis.VerilenSure?.ToString("dd.MM.yyyy") ?? "-")</td></tr>
+        <tr><td class="etiket">Verilen Süre</td><td>3 Gün</td><td class="etiket">Vade Tarihi</td><td>@Model.TahsilTarihi.ToString("dd.MM.yyyy")</td></tr>
     </table>
 
     <table class="tutanak-tablo mt-1">
