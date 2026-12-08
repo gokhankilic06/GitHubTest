@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AracSatisSistemi.Data;
 using AracSatisSistemi.Models;
+using AracSatisSistemi.Services;
 using ClosedXML.Excel;
 
 namespace AracSatisSistemi.Controllers
@@ -36,7 +37,78 @@ namespace AracSatisSistemi.Controllers
             ViewBag.Arama = arama;
             ViewBag.DurumFiltre = durumFiltre;
             var liste = await sorgu.OrderByDescending(d => d.KayitTarihi).ToListAsync();
+
+            // "Satış Öncesi Liste" mini-formu için: Satış Takvimi'ndeki yaklaşan tarihler ve
+            // her tarihte 1./2. Satış'ını bekleyen dosya sayıları (bkz. Komisyon İşlemleri'ndeki
+            // aynı desen).
+            var bugun = DateTime.Today;
+            ViewBag.SatisGunleri = await _db.SatisTarihleri
+                .Where(t => t.Tarih >= bugun)
+                .OrderBy(t => t.Tarih)
+                .Select(t => t.Tarih)
+                .ToListAsync();
+            var (birinciSayilari, ikinciSayilari) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
+            ViewBag.BirinciSatisSayilari = birinciSayilari;
+            ViewBag.IkinciSatisSayilari = ikinciSayilari;
+
             return View(liste);
+        }
+
+        // GET: /Dosya/SatisOncesiListe - İhaleden önce komisyona dağıtılacak, satış sonucu
+        // elle doldurulacak boş sütunlu liste (bkz. kullanıcının paylaştığı örnek çıktı).
+        public async Task<IActionResult> SatisOncesiListe(SatisTuru tur, DateTime tarih)
+        {
+            ViewBag.Tur = tur;
+            ViewBag.Tarih = tarih;
+            var dosyalar = await SatisOncesiListeYardimcisi.Getir(_db, tur, tarih);
+            return View(dosyalar);
+        }
+
+        public async Task<IActionResult> SatisOncesiListeExcelIndir(SatisTuru tur, DateTime tarih)
+        {
+            var dosyalar = await SatisOncesiListeYardimcisi.Getir(_db, tur, tarih);
+            var turGorunen = tur == SatisTuru.IkinciSatis ? "2. Satış" : "1. Satış";
+
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Satis_Oncesi_Liste");
+            string[] baslik = { "Sıra No", "Dosya No", "Vergi Dairesi Adı", "Plaka", "Model Yılı Marka/Cinsi", "KDV (%)", "Muhammen Bedeli", "%75", "Teminat %5", "Satış Sonucu", "SB/MB" };
+            for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
+            ws.Range(1, 1, 1, baslik.Length).Style.Font.Bold = true;
+
+            int r = 2, sira = 1;
+            foreach (var d in dosyalar)
+            {
+                ws.Cell(r, 1).Value = sira;
+                ws.Cell(r, 2).Value = d.DosyaNo;
+                ws.Cell(r, 3).Value = d.VergiDairesiAdi;
+                ws.Cell(r, 4).Value = d.Plaka;
+                ws.Cell(r, 5).Value = SatisOncesiListeYardimcisi.AracAdiGorunen(d);
+                ws.Cell(r, 6).Value = d.KdvOrani;
+                ws.Cell(r, 7).Value = d.MuhammenBedel;
+                ws.Cell(r, 8).Value = Math.Round(d.MuhammenBedel * 0.75m, 2);
+                ws.Cell(r, 9).Value = d.Teminat;
+                r++; sira++;
+            }
+            if (r > 2)
+            {
+                ws.Range(1, 1, r - 1, baslik.Length).SetAutoFilter();
+                ws.Cell(r, 1).Value = "TOPLAM";
+                ws.Cell(r, 1).Style.Font.Bold = true;
+                foreach (var sutun in new[] { 7, 8, 9 })
+                {
+                    var hucre = ws.Cell(r, sutun);
+                    hucre.FormulaA1 = $"=SUM({ws.Cell(2, sutun).Address}:{ws.Cell(r - 1, sutun).Address})";
+                    hucre.Style.Font.Bold = true;
+                    hucre.Style.NumberFormat.Format = "#,##0.00";
+                }
+            }
+            ws.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            wb.SaveAs(stream);
+            stream.Position = 0;
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"SatisOncesiListe_{turGorunen.Replace(". ", "_").Replace(" ", "")}_{tarih:yyyyMMdd}.xlsx");
         }
 
         // GET: /Dosya/Details/5
