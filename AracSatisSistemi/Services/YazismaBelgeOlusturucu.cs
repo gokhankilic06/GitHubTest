@@ -143,8 +143,9 @@ namespace AracSatisSistemi.Services
             var tahsilTarihi = satis?.VerilenSure ?? (satis?.SatisTarihi ?? dosya.KayitTarihi).AddDays(3);
             var cekiciBedeli = satis?.CekiciBedeli ?? 0m;
 
-            // "tutar" (kalan tutar sözcüğü) ve "ve" (KDV ile Damga Vergisi arasındaki bağlaç)
-            // idarenin standart yazı örneğinde kalın yazılıyor - bkz. ParKarisik.
+            // "tutar" (kalan tutar sözcüğü), "ve" (KDV ile Damga Vergisi arasındaki bağlaç) ve
+            // son tahsil tarihi idarenin standart yazı örneğinde kalın yazılıyor - bkz. ParKarisik.
+            var tahsilTarihiMetni = tahsilTarihi.ToString("dd.MM.yyyy", TrTR);
             Paragraph teminatParagrafi = teminat > 0
                 ? ParKarisik(new (string, bool)[]
                 {
@@ -152,13 +153,17 @@ namespace AracSatisSistemi.Services
                     ("tutar", true),
                     ($" {kalanSonTutar.ToString("N2", TrTR)} TL ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ", false),
                     ("ve", true),
-                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin {tahsilTarihi:dd.MM.yyyy} tarihi mesai bitimine kadar tahsil edilerek;", false)
+                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
+                    (tahsilTarihiMetni, true),
+                    (" tarihi mesai bitimine kadar tahsil edilerek;", false)
                 }, ilkSatirGirinti: 567)
                 : ParKarisik(new (string, bool)[]
                 {
                     ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ", false),
                     ("ve", true),
-                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin {tahsilTarihi:dd.MM.yyyy} tarihi mesai bitimine kadar tahsil edilerek;", false)
+                    ($" {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
+                    (tahsilTarihiMetni, true),
+                    (" tarihi mesai bitimine kadar tahsil edilerek;", false)
                 }, ilkSatirGirinti: 567);
 
             return new List<Paragraph>
