@@ -168,8 +168,16 @@ namespace AracSatisSistemi.Services
                 Bos(),
                 teminatParagrafi,
                 Bos(),
-                Par($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması,", kalin: true),
-                Par("- Aracın motorlu taşıtlar vergisi borçlarının mahsubunun yapılmasına müteakip,", kalin: true),
+                ParKarisik(new (string, bool)[]
+                {
+                    ($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması", true),
+                    (",", false)
+                }),
+                ParKarisik(new (string, bool)[]
+                {
+                    ("- Aracın motorlu taşıtlar vergisi borçlarının mahsubunun yapılmasına müteakip", true),
+                    (",", false)
+                }),
                 ParKarisik(new (string, bool, bool)[]
                 {
                     ("- Aracın alıcısı adına tescili için ", false, false),
