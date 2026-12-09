@@ -208,9 +208,16 @@ namespace AracSatisSistemi.Controllers
         // bağlı değildir. Genel filtreyle (dosyaNo/plaka/vergiDairesi/durum) eşleşen
         // dosyalar arasından, satisTuru/satisTarihi de verilmişse, çözülen tür/tarihe göre
         // ayrıca süzülür.
+        // "satisSonucuFiltre": ekrandaki Liste tablosu (FiltreliListeGetir) bu filtreyi
+        // zaten uyguluyordu, ama bu metot (toplu İhale Tutanağı Yazdır/PDF kaynağı)
+        // parametreyi hiç almıyordu - yani "Satış Sonucu" filtresi ekranda listeyi
+        // daraltırken, yazdırılan tutanak seti bu filtreyi yok sayıp eşleşmeyen dosyaları
+        // da basıyordu. Artık çözülen tür/tarihe ait GERÇEK satış kaydı bulunup sonucu
+        // karşılaştırılıyor; eşleşmeyen dosyalar listeye hiç eklenmiyor - ekrandaki
+        // listeyle birebir tutarlı olması için.
         private async Task<List<IhaleTutanagiGorunumu>> IhaleGorunumleriGetir(
             string? dosyaNo, string? plaka, string? vergiDairesi, string durum,
-            SatisTuru? satisTuruFiltre, DateTime? satisTarihiFiltre)
+            SatisTuru? satisTuruFiltre, DateTime? satisTarihiFiltre, SatisSonucu? satisSonucuFiltre = null)
         {
             var sorgu = _db.Dosyalar.Include(d => d.Satislar).AsQueryable();
             if (!string.IsNullOrWhiteSpace(dosyaNo)) sorgu = sorgu.Where(d => d.DosyaNo == dosyaNo);
@@ -232,6 +239,12 @@ namespace AracSatisSistemi.Controllers
                 var cozum = IhaleTutanagiCozucu.Coz(d);
                 if (satisTuruFiltre.HasValue && cozum.Tur != satisTuruFiltre.Value) continue;
                 if (satisTarihiFiltre.HasValue && cozum.Tarih.Date != satisTarihiFiltre.Value.Date) continue;
+                if (satisSonucuFiltre.HasValue)
+                {
+                    var eslesenSatis = d.Satislar.FirstOrDefault(s =>
+                        s.SatisTuru == cozum.Tur && s.SatisTarihi.Date == cozum.Tarih.Date);
+                    if (eslesenSatis == null || eslesenSatis.SatisSonucu != satisSonucuFiltre.Value) continue;
+                }
 
                 var oturumlar = komisyonOturumlari.Where(k =>
                     k.SatisTuru == cozum.Tur && k.SatisTarihi.Date == cozum.Tarih.Date).ToList();
@@ -283,7 +296,7 @@ namespace AracSatisSistemi.Controllers
 
             if (tutanakTuru == "ihale")
             {
-                ViewBag.IhaleGorunumleri = await IhaleGorunumleriGetir(dosyaNo, plaka, vergiDairesi, durum, satisTuru, satisTarihi);
+                ViewBag.IhaleGorunumleri = await IhaleGorunumleriGetir(dosyaNo, plaka, vergiDairesi, durum, satisTuru, satisTarihi, satisSonucu);
             }
             else if ((tutanakTuru == "satiskarari" || tutanakTuru == "sorgu") && !string.IsNullOrWhiteSpace(dosyaNo))
             {
@@ -295,8 +308,23 @@ namespace AracSatisSistemi.Controllers
             return View(veri);
         }
 
-        // Ekrandaki filtrelenmiş listeyi Excel olarak indirir.
+        private static string ListeBasligi(string tur) => tur switch
+        {
+            "1satis" => "1. SATIŞ LİSTESİ",
+            "2satis" => "2. SATIŞ LİSTESİ",
+            "pazarlik" => "PAZARLIKTAKİ ARAÇLAR LİSTESİ",
+            "6183" => "6183/86 TEK SATIŞ LİSTESİ",
+            _ => "SATIŞ LİSTESİ"
+        };
+
+        // Ekrandaki filtrelenmiş listeyi Excel olarak indirir. Seçilen Tutanak Türü, ekranda
+        // Yazdır/PDF ile üretilen çıktıyla (bkz. Index.cshtml'deki aynı dallanma) TUTARLI
+        // olacak şekilde dikkate alınır: "1/2 Satış Listesi", "Pazarlıktaki Araçlar" ve
+        // "6183/86 Tek Satış" için ekrandaki/basılan Satış Listesi'yle birebir aynı sütunlu
+        // bir tablo üretilir; önceden bu parametre tamamen yok sayılıp her türde aynı genel
+        // (satış bazlı) döküm indiriliyordu.
         public async Task<IActionResult> ExcelIndir(
+            string tutanakTuru = "ihale",
             string? dosyaNo = null, SatisTuru? satisTuru = null, string? plaka = null,
             DateTime? satisTarihi = null, string? vergiDairesi = null, SatisSonucu? satisSonucu = null,
             string durum = "")
@@ -305,46 +333,96 @@ namespace AracSatisSistemi.Controllers
             var trTR = new System.Globalization.CultureInfo("tr-TR");
 
             using var wb = new XLWorkbook();
-            var ws = wb.Worksheets.Add("Tutanak ve Raporlar");
-            string[] baslik = {
-                "Dosya No", "Adı Soyadı/Ünvanı", "Vergi Dairesi", "Alacaklı Vergi Dairesi",
-                "VKN", "TCKN", "Plaka", "Cinsi", "Markası", "Model Yılı", "M.Bedel",
-                "Satış Türü", "Satış Tarih", "SONUÇ",
-                "Komisyon Başkanı", "Komisyon Üye 1", "Komisyon Üye 2", "Komisyon Üye 3"
-            };
-            for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
 
-            var satir = 2;
-            foreach (var s in veri)
+            if (tutanakTuru is "1satis" or "2satis" or "pazarlik" or "6183")
             {
-                ws.Cell(satir, 1).Value = s.DosyaNo;
-                ws.Cell(satir, 2).Value = s.AdiSoyadiUnvani;
-                ws.Cell(satir, 3).Value = s.VergiDairesiAdi;
-                ws.Cell(satir, 4).Value = s.AlacakliVergiDairesi;
-                ws.Cell(satir, 5).Value = s.VergiKimlikNumarasi;
-                ws.Cell(satir, 6).Value = s.TCKimlikNumarasi;
-                ws.Cell(satir, 7).Value = s.Plaka;
-                ws.Cell(satir, 8).Value = s.AracCinsi;
-                ws.Cell(satir, 9).Value = s.AracMarkasi;
-                ws.Cell(satir, 10).Value = s.ModelYili;
-                ws.Cell(satir, 11).Value = s.MuhammenBedel;
-                ws.Cell(satir, 12).Value = s.SatisTuruGorunen;
-                ws.Cell(satir, 13).Value = s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "";
-                ws.Cell(satir, 14).Value = s.SonucGorunen;
-                ws.Cell(satir, 15).Value = s.KomisyonBaskani;
-                ws.Cell(satir, 16).Value = s.KomisyonUye1;
-                ws.Cell(satir, 17).Value = s.KomisyonUye2;
-                ws.Cell(satir, 18).Value = s.KomisyonUye3;
-                satir++;
+                // Excel sayfa adları "/" karakterini kabul etmediğinden (ör. "6183/86") temizlenir.
+                var ws = wb.Worksheets.Add(ListeBasligi(tutanakTuru).Replace("/", "-"));
+                string[] baslik = {
+                    "SN", "Dosya No", "Vergi Dairesi Adı", "Plaka", "Model Yılı Marka/Cinsi",
+                    "KDV (%)", "Muammen Bedeli", "%75", "Teminat %5", "Satış Tarihi", "Satış Sonucu", "SB/MB"
+                };
+                for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
+                ws.Range(1, 1, 1, baslik.Length).Style.Font.Bold = true;
+
+                int r = 2, sira = 1;
+                foreach (var s in veri)
+                {
+                    var yuzde75 = Math.Round(s.MuhammenBedel * 0.75m, 2);
+                    ws.Cell(r, 1).Value = sira;
+                    ws.Cell(r, 2).Value = s.DosyaNo;
+                    ws.Cell(r, 3).Value = s.VergiDairesiAdi;
+                    ws.Cell(r, 4).Value = s.Plaka;
+                    ws.Cell(r, 5).Value = $"{s.ModelYili} {s.AracMarkasi} ({s.AracCinsi})";
+                    ws.Cell(r, 6).Value = s.KdvOrani;
+                    ws.Cell(r, 7).Value = s.MuhammenBedel;
+                    ws.Cell(r, 8).Value = yuzde75;
+                    ws.Cell(r, 9).Value = s.Teminat;
+                    ws.Cell(r, 10).Value = s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "-";
+                    ws.Cell(r, 11).Value = s.HenuzSonucGirilmedi ? "Bekliyor" : s.SonucGorunen;
+                    ws.Cell(r, 12).Value = s.SatisBedeli.HasValue && s.MuhammenBedel > 0
+                        ? $"{s.SatisBedeli.Value.ToString("N2", trTR)} (%{Math.Round(s.SatisBedeli.Value / s.MuhammenBedel * 100, 0)})"
+                        : "-";
+                    r++; sira++;
+                }
+                if (r > 2)
+                {
+                    ws.Range(1, 1, r - 1, baslik.Length).SetAutoFilter();
+                    ws.Cell(r, 6).Value = "TOPLAM";
+                    ws.Cell(r, 6).Style.Font.Bold = true;
+                    foreach (var sutun in new[] { 7, 8, 9 })
+                    {
+                        var hucre = ws.Cell(r, sutun);
+                        hucre.FormulaA1 = $"=SUM({ws.Cell(2, sutun).Address}:{ws.Cell(r - 1, sutun).Address})";
+                        hucre.Style.Font.Bold = true;
+                        hucre.Style.NumberFormat.Format = "#,##0.00";
+                    }
+                }
+                ws.Columns().AdjustToContents();
             }
-            ws.Row(1).Style.Font.Bold = true;
-            ws.Columns().AdjustToContents();
+            else
+            {
+                var ws = wb.Worksheets.Add("Tutanak ve Raporlar");
+                string[] baslik = {
+                    "Dosya No", "Adı Soyadı/Ünvanı", "Vergi Dairesi", "Alacaklı Vergi Dairesi",
+                    "VKN", "TCKN", "Plaka", "Cinsi", "Markası", "Model Yılı", "M.Bedel",
+                    "Satış Türü", "Satış Tarih", "SONUÇ",
+                    "Komisyon Başkanı", "Komisyon Üye 1", "Komisyon Üye 2", "Komisyon Üye 3"
+                };
+                for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
+
+                var satir = 2;
+                foreach (var s in veri)
+                {
+                    ws.Cell(satir, 1).Value = s.DosyaNo;
+                    ws.Cell(satir, 2).Value = s.AdiSoyadiUnvani;
+                    ws.Cell(satir, 3).Value = s.VergiDairesiAdi;
+                    ws.Cell(satir, 4).Value = s.AlacakliVergiDairesi;
+                    ws.Cell(satir, 5).Value = s.VergiKimlikNumarasi;
+                    ws.Cell(satir, 6).Value = s.TCKimlikNumarasi;
+                    ws.Cell(satir, 7).Value = s.Plaka;
+                    ws.Cell(satir, 8).Value = s.AracCinsi;
+                    ws.Cell(satir, 9).Value = s.AracMarkasi;
+                    ws.Cell(satir, 10).Value = s.ModelYili;
+                    ws.Cell(satir, 11).Value = s.MuhammenBedel;
+                    ws.Cell(satir, 12).Value = s.SatisTuruGorunen;
+                    ws.Cell(satir, 13).Value = s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "";
+                    ws.Cell(satir, 14).Value = s.SonucGorunen;
+                    ws.Cell(satir, 15).Value = s.KomisyonBaskani;
+                    ws.Cell(satir, 16).Value = s.KomisyonUye1;
+                    ws.Cell(satir, 17).Value = s.KomisyonUye2;
+                    ws.Cell(satir, 18).Value = s.KomisyonUye3;
+                    satir++;
+                }
+                ws.Row(1).Style.Font.Bold = true;
+                ws.Columns().AdjustToContents();
+            }
 
             using var stream = new MemoryStream();
             wb.SaveAs(stream);
             stream.Position = 0;
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"TutanakRapor_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+                $"TutanakRapor_{tutanakTuru}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
         }
 
         // Tek bir dosyanın Araç Satış Kararı / Sorgu belgesini Excel olarak indirir
