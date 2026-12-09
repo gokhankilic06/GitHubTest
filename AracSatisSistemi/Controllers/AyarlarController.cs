@@ -468,7 +468,7 @@ namespace AracSatisSistemi.Controllers
                         ws.Cell(satir, 5).Value = s.SatisBedeli;
                         ws.Cell(satir, 6).Value = s.AliciAdiSoyadi;
                         ws.Cell(satir, 7).Value = s.AliciVKN ?? s.AliciTCKN;
-                        ws.Cell(satir, 8).Value = OtoparkHesaplayici.GercekOtoparkUcreti(s, d.AracCinsi, otoparkKategoriSozlugu, genelAyar);
+                        ws.Cell(satir, 8).Value = OtoparkHesaplayici.GercekOtoparkUcreti(s, d.AracCinsi, otoparkKategoriSozlugu, genelAyar, d.CekiciVar);
                         satir++;
                     }
                 }
@@ -594,7 +594,8 @@ namespace AracSatisSistemi.Controllers
                 var iptalIadeler = await _db.IptalIadeler.AsNoTracking().Include(i => i.Dosya).ToListAsync();
                 var genelAyar = await _db.GenelAyarlar.FirstOrDefaultAsync() ?? new GenelAyar();
                 var otoparkKategoriSozlugu = await _db.AracCinsleri.ToDictionaryAsync(c => c.Ad, c => c.OtoparkKategorisi);
-                AccdbTablolariniDoldur(accdbYolu, dosyalar, satislar, iptalIadeler, genelAyar, otoparkKategoriSozlugu);
+                var resmiTatiller = await _db.ResmiTatiller.Select(t => t.Tarih.Date).ToListAsync();
+                AccdbTablolariniDoldur(accdbYolu, dosyalar, satislar, iptalIadeler, genelAyar, otoparkKategoriSozlugu, resmiTatiller);
             }
             catch (Exception ex)
             {
@@ -631,7 +632,7 @@ namespace AracSatisSistemi.Controllers
 
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static void AccdbTablolariniDoldur(string yol, List<Dosya> dosyalar, List<Satis> satislar, List<IptalIade> iptalIadeler,
-            GenelAyar genelAyar, Dictionary<string, OtoparkAracKategorisi> otoparkKategoriSozlugu)
+            GenelAyar genelAyar, Dictionary<string, OtoparkAracKategorisi> otoparkKategoriSozlugu, List<DateTime> resmiTatiller)
         {
             string baglantiDizesi = $"Provider=Microsoft.ACE.OLEDB.12.0;Data Source={yol};";
             using var conn = new System.Data.OleDb.OleDbConnection(baglantiDizesi);
@@ -691,8 +692,8 @@ namespace AracSatisSistemi.Controllers
                 cmd.Parameters.AddWithValue("?", s.SatisSonucu.ToString());
                 cmd.Parameters.AddWithValue("?", (object?)s.SatisBedeli ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("?", (object?)s.AliciAdiSoyadi ?? "");
-                cmd.Parameters.AddWithValue("?", s.Vade);
-                cmd.Parameters.AddWithValue("?", OtoparkHesaplayici.GercekOtoparkUcreti(s, s.Dosya?.AracCinsi, otoparkKategoriSozlugu, genelAyar));
+                cmd.Parameters.AddWithValue("?", IhaleTarihHesaplayici.SatisVadeTarihi(s, resmiTatiller));
+                cmd.Parameters.AddWithValue("?", OtoparkHesaplayici.GercekOtoparkUcreti(s, s.Dosya?.AracCinsi, otoparkKategoriSozlugu, genelAyar, s.Dosya?.CekiciVar ?? false));
                 cmd.ExecuteNonQuery();
             }
 

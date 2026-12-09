@@ -125,6 +125,8 @@ namespace AracSatisSistemi.Controllers
             // hesaplamayı göstermeli - bkz. OtoparkHesaplayici.GercekOtoparkUcreti.
             ViewBag.GenelAyar = await _db.GenelAyarlar.FirstOrDefaultAsync() ?? new GenelAyar();
             ViewBag.OtoparkKategoriSozlugu = await _db.AracCinsleri.ToDictionaryAsync(c => c.Ad, c => c.OtoparkKategorisi);
+            // "Vade" sütunu (bkz. IhaleTarihHesaplayici.SatisVadeTarihi) iş günü hesabı için.
+            ViewBag.ResmiTatiller = await _db.ResmiTatiller.Select(t => t.Tarih.Date).ToListAsync();
 
             return View(dosya);
         }

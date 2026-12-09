@@ -497,6 +497,7 @@ namespace AracSatisSistemi.Controllers
             }
             ViewBag.GenelAyar = await _db.GenelAyarlar.FirstOrDefaultAsync() ?? new GenelAyar();
             ViewBag.OtoparkKategoriSozlugu = await _db.AracCinsleri.ToDictionaryAsync(c => c.Ad, c => c.OtoparkKategorisi);
+            ViewBag.ResmiTatiller = await _db.ResmiTatiller.Select(t => t.Tarih.Date).ToListAsync();
             return View(dosya);
         }
     }

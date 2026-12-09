@@ -5,6 +5,7 @@
     var dosyaNoTemiz = Model.DosyaNo.Replace("/", "_");
     var genelAyar = (GenelAyar)ViewBag.GenelAyar;
     var otoparkKategoriSozlugu = (Dictionary<string, OtoparkAracKategorisi>)ViewBag.OtoparkKategoriSozlugu;
+    var resmiTatiller = (List<DateTime>)ViewBag.ResmiTatiller;
     // Alıcı Ödeme Bilgileri kaydedilince (satis.VerilenSure dolar - bkz. AliciOdemeController.Gir
     // POST) "Planlanan İhale Tarihleri" artık anlamsızdır (satış zaten gerçekleşmiştir); bu
     // noktadan sonra gösterilmez.
@@ -81,8 +82,8 @@
             <td class="etiket">Adı Soyadı / Unvanı</td><td colspan="3">@Model.AdiSoyadiUnvani</td>
         </tr>
         <tr>
-            <td class="etiket">T.C. Kimlik No</td><td>@Model.TCKimlikNumarasi</td>
-            <td class="etiket">Vergi Kimlik No</td><td>@Model.VergiKimlikNumarasi</td>
+            <td class="etiket">TC Kimlik Numarası</td><td>@Model.TCKimlikNumarasi</td>
+            <td class="etiket">Vergi Numarası</td><td>@Model.VergiKimlikNumarasi</td>
         </tr>
         <tr>
             <td class="etiket">Kanuni Temsilci</td><td colspan="3">@Model.KanuniTemsilci</td>
@@ -158,8 +159,8 @@
                     <td>@s.SatisTarihi.ToString("dd.MM.yyyy")</td>
                     <td>@s.SonucGorunen</td>
                     <td>@(s.SatisBedeli?.ToString("N2") ?? "-")</td>
-                    <td>@s.Vade.ToString("dd.MM.yyyy")</td>
-                    <td>@OtoparkHesaplayici.GercekOtoparkUcreti(s, Model.AracCinsi, otoparkKategoriSozlugu, genelAyar).ToString("N2")</td>
+                    <td>@IhaleTarihHesaplayici.SatisVadeTarihi(s, resmiTatiller).ToString("dd.MM.yyyy")</td>
+                    <td>@OtoparkHesaplayici.GercekOtoparkUcreti(s, Model.AracCinsi, otoparkKategoriSozlugu, genelAyar, Model.CekiciVar).ToString("N2")</td>
                     <td class="no-print"><a class="btn btn-sm btn-outline-primary" asp-controller="Satis" asp-action="Edit" asp-route-id="@s.Id">Düzenle</a></td>
                 </tr>
             }

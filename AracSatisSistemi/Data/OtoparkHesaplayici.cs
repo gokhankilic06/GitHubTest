@@ -48,13 +48,20 @@ namespace AracSatisSistemi.Data
         // hesaplamayla tutarlı tek sonuç üretmesi için Excel/Access yedekleme ve Dosya
         // Detayı gibi raporlama noktalarında da Satis.OtoparkUcretiToplam (eski, düz günlük
         // ücretli hesaplama) yerine bu metot kullanılmalıdır.
-        public static decimal GercekOtoparkUcreti(Satis satis, string? aracCinsi, IReadOnlyDictionary<string, OtoparkAracKategorisi> kategoriSozlugu, GenelAyar tarife)
+        //
+        // "cekiciVar": dosyada Çekici Var işaretli ama Alıcı Ödeme Bilgileri'nden çekici
+        // bedeli henüz girilmemişse (satis.CekiciBedeli == null), %30 tavanı hesabında
+        // kategori sabit tarifesi geçici olarak kullanılır - aksi halde bu ekranlar, çekici
+        // bedeli girilene kadar Yazışma/Satış Kararı'ndan FARKLI (daha yüksek) bir otopark
+        // ücreti gösterirdi (bkz. SatisMaliOzetHesaplayici.Getir'deki aynı kural).
+        public static decimal GercekOtoparkUcreti(Satis satis, string? aracCinsi, IReadOnlyDictionary<string, OtoparkAracKategorisi> kategoriSozlugu, GenelAyar tarife, bool cekiciVar = false)
         {
             var kategori = aracCinsi != null && kategoriSozlugu.TryGetValue(aracCinsi, out var k)
                 ? k
                 : OtoparkAracKategorisi.KucukArac;
+            var cekiciBedeli = satis.CekiciBedeli ?? (cekiciVar ? tarife.CekiciUcreti(kategori) : 0m);
             var hamOtopark = OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, tarife);
-            return OtoparkTavaniUygula(hamOtopark, satis.CekiciBedeli ?? 0m, satis.SatisBedeli);
+            return OtoparkTavaniUygula(hamOtopark, cekiciBedeli, satis.SatisBedeli);
         }
     }
 }
