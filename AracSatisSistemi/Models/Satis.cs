@@ -68,11 +68,6 @@ namespace AracSatisSistemi.Models
         public decimal? CekiciBedeli { get; set; }
 
         // ---- HESAPLANAN ALANLAR ----
-        // Vade: satış tarihinden itibaren 3 gün.
-        [NotMapped]
-        [Display(Name = "Vade")]
-        public DateTime Vade => SatisTarihi.AddDays(3);
-
         // Giriş günü de otoparkta geçirilen bir gün sayıldığından (gün dahil hesap), iki
         // tarih arasındaki farka +1 eklenir - aksi halde 1 gün eksik hesaplanırdı.
         [NotMapped]

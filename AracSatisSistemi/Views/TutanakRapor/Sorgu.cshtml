@@ -5,6 +5,7 @@
     var trTR = new System.Globalization.CultureInfo("tr-TR");
     var genelAyar = (GenelAyar)ViewBag.GenelAyar;
     var otoparkKategoriSozlugu = (Dictionary<string, OtoparkAracKategorisi>)ViewBag.OtoparkKategoriSozlugu;
+    var resmiTatiller = (List<DateTime>)ViewBag.ResmiTatiller;
 }
 <div class="d-flex justify-content-between align-items-center mb-3 no-print">
     <h3>Sorgu - Dosya No: @Model.DosyaNo</h3>
@@ -60,8 +61,8 @@
         <table class="detay-tablo">
             <tr><td class="etiket">Adı Soyadı / Unvanı</td><td colspan="3">@Model.AdiSoyadiUnvani</td></tr>
             <tr>
-                <td class="etiket">T.C. Kimlik No</td><td>@Model.TCKimlikNumarasi</td>
-                <td class="etiket">Vergi Kimlik No</td><td>@Model.VergiKimlikNumarasi</td>
+                <td class="etiket">TC Kimlik Numarası</td><td>@Model.TCKimlikNumarasi</td>
+                <td class="etiket">Vergi Numarası</td><td>@Model.VergiKimlikNumarasi</td>
             </tr>
             <tr><td class="etiket">Kanuni Temsilci</td><td colspan="3">@Model.KanuniTemsilci</td></tr>
         </table>
@@ -121,8 +122,8 @@
                         <td>@s.SatisTarihi.ToString("dd.MM.yyyy")</td>
                         <td>@s.SonucGorunen</td>
                         <td>@(s.SatisBedeli?.ToString("N2", trTR) ?? "-")</td>
-                        <td>@s.Vade.ToString("dd.MM.yyyy")</td>
-                        <td>@OtoparkHesaplayici.GercekOtoparkUcreti(s, Model.AracCinsi, otoparkKategoriSozlugu, genelAyar).ToString("N2", trTR)</td>
+                        <td>@IhaleTarihHesaplayici.SatisVadeTarihi(s, resmiTatiller).ToString("dd.MM.yyyy")</td>
+                        <td>@OtoparkHesaplayici.GercekOtoparkUcreti(s, Model.AracCinsi, otoparkKategoriSozlugu, genelAyar, Model.CekiciVar).ToString("N2", trTR)</td>
                         <td>@s.AliciAdiSoyadi</td>
                     </tr>
                 }

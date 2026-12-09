@@ -1,3 +1,5 @@
+using AracSatisSistemi.Models;
+
 namespace AracSatisSistemi.Data
 {
     // Haftalık Çarşamba tabanlı yardımcı hesaplamalar. 1./2. Satış tarihleri artık
@@ -51,6 +53,12 @@ namespace AracSatisSistemi.Data
             }
             return tarih;
         }
+
+        // Bir satışın vade/tahsil tarihi: Alıcı Ödeme Bilgileri'nden "Verilen Süre" elle
+        // girilmişse o kullanılır; girilmemişse satış tarihinden itibaren 3 iş günü (hafta
+        // sonu ve resmi tatiller hariç) - bkz. SatisMaliOzetHesaplayici.Getir'deki aynı kural.
+        public static DateTime SatisVadeTarihi(Satis satis, ICollection<DateTime> resmiTatiller)
+            => satis.VerilenSure ?? IsGunuEkle(satis.SatisTarihi, 3, resmiTatiller);
 
         // Verilen tarih aralığındaki (resmi tatile denk gelenler hariç) tüm Çarşambaları
         // üretir - Satış Takvimi ekranında "Toplu Ekle" için hızlı öneri listesi olarak kullanılır.
