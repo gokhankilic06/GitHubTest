@@ -142,7 +142,7 @@
             const alan = document.getElementById('sorguAlani');
             const { jsPDF } = window.jspdf;
             const pdf = new jsPDF('p', 'mm', 'a4');
-            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 10 }).then(devamEt);
+            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 10, tekSayfayaSigdir: true }).then(devamEt);
         }
 
         function pdfOlarakKaydet() {
