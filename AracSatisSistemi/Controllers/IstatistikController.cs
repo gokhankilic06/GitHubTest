@@ -81,6 +81,11 @@ namespace AracSatisSistemi.Controllers
             public decimal ToplamDv { get; set; }
             public decimal ToplamOtopark { get; set; }
 
+            // Satış bedeli + KDV + damga vergisi + otopark ücretinin toplamı - ekranda
+            // ayrı ayrı gösterilen bu dört kalemin hepsini kapsayan tek bir "toplam ödenen
+            // tutar" özet kartı için.
+            public decimal ToplamOdenenTutar => ToplamSatisBedeli + ToplamKdv + ToplamDv + ToplamOtopark;
+
             public List<Kirilim> YilKirilimi { get; set; } = new();
             public List<Kirilim> SatisTuruKirilimi { get; set; } = new();
             public List<Kirilim> SonucKirilimi { get; set; } = new();
