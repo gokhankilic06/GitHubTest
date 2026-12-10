@@ -15,6 +15,15 @@
         "6183" => "6183/86 TEK SATIŞ LİSTESİ",
         _ => "SATIŞ LİSTESİ"
     };
+    // "Satış Öncesi ..." seçenekleri (bkz. aşağıdaki kart) - her biri DosyaController.
+    // SatisOncesiListe'nin SatisTuru parametresine (1/2/3/4) sabit şekilde eşlenir.
+    (int Tur, string Etiket) OncesiBilgisi(string tur) => tur switch
+    {
+        "oncesi2satis" => (2, "2. Satış"),
+        "oncesipazarlik" => (3, "Pazarlık"),
+        "oncesi6183" => (4, "6183/86 Tek Satış"),
+        _ => (1, "1. Satış")
+    };
 }
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
     <h3>Tutanak ve Raporlar</h3>
@@ -32,6 +41,10 @@
                 <option value="2satis" selected="@(tutanakTuru == "2satis")">2 Satış Listesi</option>
                 <option value="pazarlik" selected="@(tutanakTuru == "pazarlik")">Pazarlıktaki Araçlar</option>
                 <option value="6183" selected="@(tutanakTuru == "6183")">6183/86 Tek Satış</option>
+                <option value="oncesi1satis" selected="@(tutanakTuru == "oncesi1satis")">Satış Öncesi 1. Satış</option>
+                <option value="oncesi2satis" selected="@(tutanakTuru == "oncesi2satis")">Satış Öncesi 2. Satış</option>
+                <option value="oncesipazarlik" selected="@(tutanakTuru == "oncesipazarlik")">Satış Öncesi Pazarlık</option>
+                <option value="oncesi6183" selected="@(tutanakTuru == "oncesi6183")">Satış Öncesi 6183/86 Tek Satış</option>
                 <option value="sorgu" selected="@(tutanakTuru == "sorgu")">Sorgu</option>
             </select>
             <div class="form-text">Tür seçimi, aşağıdaki kriterlerden ilgili olanları otomatik önerir; Listele'ye basmadan önce isterseniz değiştirebilirsiniz.</div>
@@ -99,7 +112,9 @@
         </div>
         <div class="col-12 d-flex flex-wrap gap-2">
             <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Listele</button>
-            @if (tutanakTuru != "satiskarari" && tutanakTuru != "sorgu")
+            @if (tutanakTuru != "satiskarari" && tutanakTuru != "sorgu"
+                && tutanakTuru != "oncesi1satis" && tutanakTuru != "oncesi2satis"
+                && tutanakTuru != "oncesipazarlik" && tutanakTuru != "oncesi6183")
             {
                 <button type="button" class="btn btn-outline-secondary" onclick="yazdir()"><i class="bi bi-printer"></i> Yazdır</button>
                 <button type="button" class="btn btn-outline-secondary" onclick="pdfKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
@@ -149,6 +164,60 @@
             </div>
         }
     </div>
+}
+else if (tutanakTuru is "oncesi1satis" or "oncesi2satis" or "oncesipazarlik" or "oncesi6183")
+{
+    var oncesi = OncesiBilgisi(tutanakTuru);
+    var havuzTuru = tutanakTuru is "oncesipazarlik" or "oncesi6183";
+    <div class="card p-3 no-print">
+        <div class="form-section-title">Satış Öncesi Liste - @oncesi.Etiket</div>
+        <p class="text-muted small mb-2">
+            İhaleden önce komisyona dağıtılacak, "Satış Sonucu"/"SB/MB" sütunları elle doldurulacak
+            boş bir çıktı hazırlar.
+            @if (havuzTuru)
+            {
+                <text>@oncesi.Etiket'in sabit bir takvim tarihi olmadığından, seçilen tarih bir filtre değil yalnızca çıktının üstüne yazılır; havuzdaki TÜM bekleyen dosyalar listelenir.</text>
+            }
+            else
+            {
+                <text>Seçilen tarihte @oncesi.Etiket'ı bekleyen TÜM dosyalar listelenir.</text>
+            }
+        </p>
+        <form method="get" asp-controller="Dosya" asp-action="SatisOncesiListe" class="row g-3 align-items-end">
+            <input type="hidden" name="tur" value="@oncesi.Tur" />
+            <div class="col-md-4">
+                <label class="form-label">Satış Tarihi</label>
+                <input type="date" class="form-control" name="tarih" id="oncesiTarihSecim" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                <div class="form-text" id="oncesiBekleyenEtiket"></div>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-eye"></i> Görüntüle</button>
+                <button type="submit" name="otomatikYazdir" value="true" class="btn btn-outline-secondary"><i class="bi bi-printer"></i> Yazdır</button>
+            </div>
+        </form>
+    </div>
+    <script>
+        (function () {
+            const tarihSecim = document.getElementById('oncesiTarihSecim');
+            const etiketAlani = document.getElementById('oncesiBekleyenEtiket');
+            if (!tarihSecim || !etiketAlani) return;
+            const havuzTuru = @Html.Raw(havuzTuru ? "true" : "false");
+            const havuzSayisi = @(havuzTuru ? (tutanakTuru == "oncesipazarlik" ? (int)ViewBag.OncesiPazarlikSayisi : (int)ViewBag.OncesiMadde6183Sayisi) : 0);
+            @{
+                var tarihSozlugu = tutanakTuru == "oncesi2satis"
+                    ? (Dictionary<DateTime, int>)ViewBag.OncesiIkinciSayilari
+                    : (Dictionary<DateTime, int>)ViewBag.OncesiBirinciSayilari;
+            }
+            const tarihSayilari = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tarihSozlugu.ToDictionary(kv => kv.Key.ToString("yyyy-MM-dd"), kv => kv.Value)));
+            function etiketiGuncelle() {
+                etiketAlani.textContent = havuzTuru
+                    ? `${havuzSayisi} dosya havuzda bekliyor (tarihten bağımsız)`
+                    : `${tarihSayilari[tarihSecim.value] || 0} dosya bu tarihte bekliyor`;
+            }
+            tarihSecim.addEventListener('change', etiketiGuncelle);
+            etiketiGuncelle();
+        })();
+    </script>
 }
 else
 {
@@ -228,11 +297,9 @@ else
     else
     {
         @* "1 Satış Listesi" / "2 Satış Listesi" / "Pazarlıktaki Araçlar" / "6183/86 Tek Satış":
-           bunlar birer İhale Tutanağı değil, Dosya Ara/Satış Öncesi Liste ekranındaki Satış
-           Öncesi Liste ile aynı tabloyu kullanan, satış SONUCU girildikten sonraki hali olan tek sayfalık,
-           yatay bir dosya LİSTESİdir (bkz. Views/Dosya/SatisOncesiListe.cshtml'deki "Satış
-           sonrası... '1/2 Satış Listesi' kullanılır" notu) - ekrandaki "Liste" tablosuyla
-           birebir aynı satırları gösterir. *@
+           bunlar birer İhale Tutanağı değil, aşağıdaki "Satış Öncesi ..." seçenekleriyle aynı
+           tabloyu kullanan, satış SONUCU girildikten sonraki hali olan tek sayfalık, yatay
+           bir dosya LİSTESİdir - ekrandaki "Liste" tablosuyla birebir aynı satırları gösterir. *@
         <div class="tutanak-blok">
             <div class="text-center mb-3 pb-2 border-bottom">
                 <h4 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h4>

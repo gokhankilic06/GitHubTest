@@ -17,7 +17,7 @@
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
     <h3>Satış Öncesi Liste</h3>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> Geri</a>
+        <a class="btn btn-outline-secondary" asp-controller="TutanakRapor" asp-action="Index"><i class="bi bi-arrow-left"></i> Geri</a>
         <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
         <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
         <a class="btn btn-outline-success" asp-action="SatisOncesiListeExcelIndir" asp-route-tur="@((int)tur)" asp-route-tarih="@tarih.ToString("yyyy-MM-dd")"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
@@ -129,6 +129,13 @@
                 pdf.autoPrint();
                 window.open(pdf.output('bloburl'), '_blank');
             });
+        }
+
+        // Tutanak ve Raporlar'daki "Satış Öncesi ..." kartından "Yazdır"a basılınca
+        // buraya ?otomatikYazdir=true ile gelinir; sayfa açılır açılmaz yazdırma otomatik tetiklenir.
+        @if (Context.Request.Query["otomatikYazdir"] == "true")
+        {
+            <text>yazdirTemiz();</text>
         }
     </script>
 }
