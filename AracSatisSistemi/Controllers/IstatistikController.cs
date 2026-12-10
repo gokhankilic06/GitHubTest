@@ -803,5 +803,100 @@ namespace AracSatisSistemi.Controllers
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"YillikOzet_{yil}.xlsx");
         }
+
+        // ==================== VERGİ DAİRESİ SATIŞ ORANLARI ====================
+        // Yıllık özet tablosundaki "Araç Sayısı"nın sadeleştirilmiş hâli: her vergi dairesi
+        // için sadece satış adedi ve bu adedin O YILKİ TOPLAM satış içindeki payı (oranı).
+        // "V.D. Adına"/"Niyabeten" ayrımına girmeden, Yıllık Genel Satış İstatistiği'nden
+        // tamamen ayrı, daha sade bir çıktı istendiği için ayrı bir ekran olarak eklendi.
+        public class SatisOraniSatiri
+        {
+            public string VergiDairesiAdi { get; set; } = string.Empty;
+            public int SatisAdedi { get; set; }
+            public decimal SatisOrani { get; set; }
+        }
+
+        private async Task<List<SatisOraniSatiri>> SatisOraniVerisiGetir(int yil)
+        {
+            var yillikSatirlar = await YillikOzetVerisiGetir(yil);
+            var toplamAdet = yillikSatirlar.Sum(s => s.AracSayisi);
+
+            return yillikSatirlar.Select(s => new SatisOraniSatiri
+            {
+                VergiDairesiAdi = s.VergiDairesiAdi,
+                SatisAdedi = s.AracSayisi,
+                SatisOrani = toplamAdet > 0 ? Math.Round((decimal)s.AracSayisi / toplamAdet, 3) : 0m
+            }).ToList();
+        }
+
+        public async Task<IActionResult> SatisOrani(int? yil)
+        {
+            var seciliYil = yil ?? DateTime.Today.Year;
+            var satirlar = await SatisOraniVerisiGetir(seciliYil);
+
+            ViewBag.Yil = seciliYil;
+            var yillar = await _db.Dosyalar.Select(d => d.KayitTarihi.Year)
+                .Union(_db.Satislar.Select(s => s.SatisTarihi.Year))
+                .Union(new[] { DateTime.Today.Year })
+                .Distinct().OrderByDescending(y => y).ToListAsync();
+            ViewBag.Yillar = yillar;
+
+            return View(satirlar);
+        }
+
+        public async Task<IActionResult> SatisOraniExcelIndir(int yil)
+        {
+            var satirlar = await SatisOraniVerisiGetir(yil);
+
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Satış Oranları");
+
+            ws.Range(1, 1, 1, 3).Merge().Value = $"VERGİ DAİRESİ BAZINDA {yil} YILI SATIŞ ORANI TABLOSU";
+            ws.Cell(1, 1).Style.Font.Bold = true;
+            ws.Cell(1, 1).Style.Font.FontSize = 14;
+            ws.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            ws.Cell(2, 1).Value = "VERGİ DAİRELERİ";
+            ws.Cell(2, 2).Value = "SATIŞ ADEDİ";
+            ws.Cell(2, 3).Value = "SATIŞ ORANI";
+            var basliklarAlani = ws.Range(2, 1, 2, 3);
+            basliklarAlani.Style.Font.Bold = true;
+            basliklarAlani.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            basliklarAlani.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            basliklarAlani.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+            var satirNo = 3;
+            void SatirYaz(SatisOraniSatiri s, bool kalin)
+            {
+                ws.Cell(satirNo, 1).Value = s.VergiDairesiAdi;
+                ws.Cell(satirNo, 2).Value = s.SatisAdedi;
+                ws.Cell(satirNo, 3).Value = s.SatisOrani;
+                ws.Cell(satirNo, 3).Style.NumberFormat.Format = "0.000";
+                var satirAlani = ws.Range(satirNo, 1, satirNo, 3);
+                satirAlani.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                satirAlani.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                if (kalin) satirAlani.Style.Font.Bold = true;
+                satirNo++;
+            }
+
+            foreach (var s in satirlar) SatirYaz(s, false);
+
+            var toplam = new SatisOraniSatiri
+            {
+                VergiDairesiAdi = "TOPLAM",
+                SatisAdedi = satirlar.Sum(s => s.SatisAdedi),
+                SatisOrani = satirlar.Sum(s => s.SatisOrani)
+            };
+            SatirYaz(toplam, true);
+
+            ws.Columns().AdjustToContents();
+            ws.SheetView.FreezeRows(2);
+
+            using var stream = new MemoryStream();
+            wb.SaveAs(stream);
+            stream.Position = 0;
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"SatisOranlari_{yil}.xlsx");
+        }
     }
 }
