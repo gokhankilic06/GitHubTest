@@ -4,8 +4,9 @@
     var trTR = new System.Globalization.CultureInfo("tr-TR");
     int yil = (int)ViewBag.Yil;
     int ay = (int)ViewBag.Ay;
+    int donemAySayisi = (int)ViewBag.DonemAySayisi;
+    string donemBasligi = (string)ViewBag.DonemBasligi;
     var yillar = (List<int>)ViewBag.Yillar;
-    var ayAdi = trTR.DateTimeFormat.GetMonthName(ay).ToUpper(trTR);
     string Adet(int a) => a == 0 ? "-" : a.ToString();
     string Tutar(decimal d) => d == 0 ? "-" : d.ToString("N2", trTR);
 
@@ -37,12 +38,28 @@
         <a class="btn btn-outline-dark" asp-action="Index"><i class="bi bi-arrow-left"></i> Geri</a>
         <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
         <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
-        <a class="btn btn-outline-success" asp-action="AylikExcelIndir" asp-route-yil="@yil" asp-route-ay="@ay"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
+        <a class="btn btn-outline-success" asp-action="AylikExcelIndir" asp-route-yil="@yil" asp-route-ay="@ay" asp-route-donemAySayisi="@donemAySayisi"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
     </div>
 </div>
 
 <div class="card p-3 mb-3 no-print">
     <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label">Dönem</label>
+            <select class="form-select" name="donemAySayisi">
+                @{
+                    (int Deger, string Etiket)[] donemSecenekleri =
+                    {
+                        (1, "1 Ay (Tek Ay)"), (2, "2 Aylık"), (3, "3 Aylık"),
+                        (4, "4 Aylık"), (6, "6 Aylık"), (12, "12 Aylık (Yıllık)")
+                    };
+                }
+                @foreach (var (deger, etiket) in donemSecenekleri)
+                {
+                    <option value="@deger" selected="@(deger == donemAySayisi)">@etiket</option>
+                }
+            </select>
+        </div>
         <div class="col-md-2">
             <label class="form-label">Yıl</label>
             <select class="form-select" name="yil">
@@ -62,6 +79,7 @@
             </select>
         </div>
         <div class="col-md-2">
+            <div class="form-text mb-1">Dönem, seçilen ayda biter; geriye doğru seçilen sayıda ayı kapsar.</div>
             <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Göster</button>
         </div>
     </form>
@@ -70,7 +88,7 @@
 <div id="yazdirAlani" class="yatay-sayfa">
     <div class="text-center mb-3 pb-2 border-bottom">
         <h4 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h4>
-        <h5 class="fw-bold mb-0">@yil/@ayAdi AYI SATIŞ İSTATİSTİĞİ</h5>
+        <h5 class="fw-bold mb-0">@donemBasligi</h5>
     </div>
 
     <div class="table-responsive">
@@ -157,7 +175,7 @@
         }
 
         function pdfOlarakKaydet() {
-            _pdfUret(pdf => pdf.save('AylikIstatistik_@(yil)_@(ay.ToString("00")).pdf'));
+            _pdfUret(pdf => pdf.save('AylikIstatistik_@(yil)_@(ay.ToString("00"))_@(donemAySayisi)ay.pdf'));
         }
 
         function yazdirTemiz() {
