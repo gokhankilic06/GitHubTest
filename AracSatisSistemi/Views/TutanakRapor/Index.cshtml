@@ -212,10 +212,57 @@ else if (tutanakTuru is "oncesi1satis" or "oncesi2satis" or "oncesipazarlik" or 
                     : (Dictionary<DateTime, int>)ViewBag.OncesiBirinciSayilari;
             }
             const tarihSayilari = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tarihSozlugu.ToDictionary(kv => kv.Key.ToString("yyyy-MM-dd"), kv => kv.Value)));
+
+            // Satış 1./2. Satış Tarihi her dosyada KAYIT anında (o günkü Satış Takvimi'nden)
+            // sabitlenir, bugünün tarihiyle hiçbir ilgisi yoktur - bu yüzden alan varsayılan
+            // olarak "bugün"e açılınca çoğunlukla "0 dosya bekliyor" görünür (bu bir hata
+            // değildir, sadece bugün planlı bir satış olmadığı anlamına gelir). Kullanıcının
+            // doğru tarihi bulması için, seçili tarihte kimse yoksa gerçekten dosya bekleyen
+            // EN YAKIN tarihi (önce gelecek, yoksa en yakın geçmiş) ayrıca gösteriyoruz.
+            function enYakinTarihBul(seciliTarih) {
+                const tarihler = Object.keys(tarihSayilari).filter(t => tarihSayilari[t] > 0);
+                if (tarihler.length === 0) return null;
+                const referans = new Date(seciliTarih);
+                tarihler.sort((a, b) => {
+                    const farkA = new Date(a) - referans;
+                    const farkB = new Date(b) - referans;
+                    const aGelecek = farkA >= 0, bGelecek = farkB >= 0;
+                    if (aGelecek !== bGelecek) return aGelecek ? -1 : 1;
+                    return Math.abs(farkA) - Math.abs(farkB);
+                });
+                return tarihler[0];
+            }
+
+            function tarihGoster(iso) {
+                const [y, m, g] = iso.split('-');
+                return `${g}.${m}.${y}`;
+            }
+
             function etiketiGuncelle() {
-                etiketAlani.textContent = havuzTuru
-                    ? `${havuzSayisi} dosya havuzda bekliyor (tarihten bağımsız)`
-                    : `${tarihSayilari[tarihSecim.value] || 0} dosya bu tarihte bekliyor`;
+                if (havuzTuru) {
+                    etiketAlani.textContent = `${havuzSayisi} dosya havuzda bekliyor (tarihten bağımsız)`;
+                    return;
+                }
+                const buTarihSayisi = tarihSayilari[tarihSecim.value] || 0;
+                if (buTarihSayisi > 0) {
+                    etiketAlani.innerHTML = `${buTarihSayisi} dosya bu tarihte bekliyor`;
+                    return;
+                }
+                const enYakin = enYakinTarihBul(tarihSecim.value);
+                if (enYakin) {
+                    etiketAlani.innerHTML = `0 dosya bu tarihte bekliyor. En yakın bekleyen tarih: ` +
+                        `<a href="#" id="enYakinTarihLink">${tarihGoster(enYakin)} (${tarihSayilari[enYakin]} dosya)</a>`;
+                    const link = document.getElementById('enYakinTarihLink');
+                    if (link) {
+                        link.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            tarihSecim.value = enYakin;
+                            etiketiGuncelle();
+                        });
+                    }
+                } else {
+                    etiketAlani.textContent = '0 dosya bu tarihte bekliyor. Hâlihazırda bu türü bekleyen hiç dosya yok.';
+                }
             }
             tarihSecim.addEventListener('change', etiketiGuncelle);
             etiketiGuncelle();
