@@ -45,6 +45,18 @@ namespace AracSatisSistemi.Controllers
             // İlgili Komisyon İşlemleri kaydından (varsa) bulunan ihale saati.
             public TimeSpan? SatisSaati { get; set; }
 
+            // Bu dosyanın 1. Satış sonucu (varsa) - 2. Satış'ın "Alıcı Çıkmadı" satırında
+            // SB/MB sütununa "Pazarlık" yazılıp yazılmayacağını belirlemek için (bkz.
+            // PazarligaGidiyor): 1. Satış'ta "Alıcı İşlem Yapmadı" çıkmışsa, 2. Satış'ın
+            // "Alıcı Çıkmadı" olması süreci Pazarlık'a değil Alıcıya Terk/6183'e götürür
+            // (bkz. Dosya.Asama'daki aynı dallanma) - bu durumda "Pazarlık" yazılmaz.
+            public SatisSonucu? BirinciSatisSonucu { get; set; }
+
+            public bool PazarligaGidiyor =>
+                SatisTuru == AracSatisSistemi.Models.SatisTuru.IkinciSatis
+                && SatisSonucu == AracSatisSistemi.Models.SatisSonucu.AliciCikmadi
+                && BirinciSatisSonucu != AracSatisSistemi.Models.SatisSonucu.AliciIslemYapmadi;
+
             public string SatisTuruGorunen => SatisTuru switch
             {
                 AracSatisSistemi.Models.SatisTuru.BirinciSatis => "1. Satış",
@@ -119,7 +131,8 @@ namespace AracSatisSistemi.Controllers
                 KomisyonBaskani = d.KomisyonBaskani,
                 KomisyonUye1 = d.KomisyonUye1,
                 KomisyonUye2 = d.KomisyonUye2,
-                KomisyonUye3 = d.KomisyonUye3
+                KomisyonUye3 = d.KomisyonUye3,
+                BirinciSatisSonucu = d.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis)?.SatisSonucu
             };
 
             var liste = new List<SatirSonuc>();
@@ -376,7 +389,7 @@ namespace AracSatisSistemi.Controllers
                     ws.Cell(r, 11).Value = s.HenuzSonucGirilmedi ? "Bekliyor" : s.SonucGorunen;
                     ws.Cell(r, 12).Value = s.SatisBedeli.HasValue && s.MuhammenBedel > 0
                         ? $"{s.SatisBedeli.Value.ToString("N2", trTR)} (%{Math.Round(s.SatisBedeli.Value / s.MuhammenBedel * 100, 0)})"
-                        : "-";
+                        : (s.PazarligaGidiyor ? "Pazarlık" : "-");
                     r++; sira++;
                 }
                 if (r > 2)
