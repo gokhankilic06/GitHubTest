@@ -27,7 +27,7 @@ namespace AracSatisSistemi.Controllers
             // Her takvim tarihinde o tarihte 1./2. Satış'ını BEKLEYEN dosya sayısı - tarih
             // seçimi, Satış Takvimi'ndeki gibi gerçek bekleyen dosyalara bağlansın diye
             // (bkz. SatisTakvimiYardimcisi, Satış Takvimi ekranında da aynı sayılar kullanılır).
-            var (birinciSayilari, ikinciSayilari) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
+            var (birinciSayilari, ikinciSayilari, _, _) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
             ViewBag.BirinciSatisSayilari = birinciSayilari;
             ViewBag.IkinciSatisSayilari = ikinciSayilari;
 

@@ -28,7 +28,7 @@ namespace AracSatisSistemi.Controllers
             ViewBag.TakvimTatilTarihleri = resmiTatiller;
             ViewBag.Bugun = DateTime.Today;
 
-            var (birinci, ikinci) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
+            var (birinci, ikinci, _, _) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
             ViewBag.BirinciSatisSayilari = birinci;
             ViewBag.IkinciSatisSayilari = ikinci;
 
@@ -42,7 +42,7 @@ namespace AracSatisSistemi.Controllers
             var resmiTatiller = (await _db.ResmiTatiller.Select(t => t.Tarih.Date).ToListAsync()).ToHashSet();
             var bugun = DateTime.Today;
             var trTR = new System.Globalization.CultureInfo("tr-TR");
-            var (birinci, ikinci) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
+            var (birinci, ikinci, _, _) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
 
             using var wb = new XLWorkbook();
             var ws = wb.Worksheets.Add("Satış Takvimi");

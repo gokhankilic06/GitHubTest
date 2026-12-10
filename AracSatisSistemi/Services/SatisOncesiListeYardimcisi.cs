@@ -10,19 +10,30 @@ namespace AracSatisSistemi.Services
     // kullanıcının paylaştığı örnek çıktı).
     public static class SatisOncesiListeYardimcisi
     {
+        // "tarih": 1./2. Satış için dosyaları o tarihte bekleyenlerle SINIRLAR (Satis1Tarihi/
+        // Satis2Tarihi karşılaştırılır). Pazarlık ve 6183/86'nın ise (IhaleTutanagiCozucu'daki
+        // aynı kural) sabit bir takvim tarihi yoktur - tek bir havuzda kümülatif birikir -
+        // bu yüzden bu iki türde "tarih" sadece çıktının başlığında gösterilecek (komisyona
+        // dağıtılan kağıdın üstüne yazılacak) tarihtir, dosyaları filtrelemez: o an havuzda
+        // bekleyen TÜM dosyalar listelenir.
         public static async Task<List<Dosya>> Getir(AppDbContext db, SatisTuru tur, DateTime tarih)
         {
-            var asamaBeklenen = tur == SatisTuru.IkinciSatis
-                ? Dosya.SurecAsamasi.IkinciSatisBekliyor
-                : Dosya.SurecAsamasi.BirinciSatisBekliyor;
+            var asamaBeklenen = tur switch
+            {
+                SatisTuru.IkinciSatis => Dosya.SurecAsamasi.IkinciSatisBekliyor,
+                SatisTuru.Pazarlik => Dosya.SurecAsamasi.PazarlikBekliyor,
+                SatisTuru.Madde6183_86 => Dosya.SurecAsamasi.Madde6183_86Bekliyor,
+                _ => Dosya.SurecAsamasi.BirinciSatisBekliyor
+            };
 
             var aktifDosyalar = await db.Dosyalar.Include(d => d.Satislar)
                 .Where(d => d.Durum == DosyaDurumu.Kayitli || d.Durum == DosyaDurumu.SatisaCikti)
                 .ToListAsync();
 
+            var havuzTuru = tur == SatisTuru.Pazarlik || tur == SatisTuru.Madde6183_86;
             return aktifDosyalar
                 .Where(d => d.Asama == asamaBeklenen
-                    && (tur == SatisTuru.IkinciSatis ? d.Satis2Tarihi.Date : d.Satis1Tarihi.Date) == tarih.Date)
+                    && (havuzTuru || (tur == SatisTuru.IkinciSatis ? d.Satis2Tarihi.Date : d.Satis1Tarihi.Date) == tarih.Date))
                 .OrderBy(d => d.DosyaNo)
                 .ToList();
         }
