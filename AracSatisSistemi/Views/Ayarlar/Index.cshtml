@@ -102,6 +102,13 @@
 </div>
 
 <div class="card p-3 mt-3">
+    <div class="form-section-title">Yediemin Otoparkları</div>
+    <a asp-controller="Otopark" asp-action="Index" class="btn btn-primary">
+        <i class="bi bi-p-square"></i> Otopark Sayfasına Git
+    </a>
+</div>
+
+<div class="card p-3 mt-3">
     <div class="form-section-title">Komisyon Bilgileri (Varsayılan)</div>
     <p class="text-muted small">Yeni bir dosya kaydedildiğinde İhale Tutanağı'nda görünecek varsayılan komisyon. Belirli bir satış tarihi/saati için farklı bir komisyon atamak isterseniz <a asp-controller="Komisyon" asp-action="Index">Komisyon İşlemleri</a> ekranını kullanın.</p>
     <form asp-action="KomisyonGuncelle" method="post" class="row g-3">
@@ -348,15 +355,6 @@
                     }
                 </ul>
             </div>
-        </div>
-    </div>
-
-    <div class="col-md-6">
-        <div class="card p-3">
-            <div class="form-section-title">Yediemin Otoparkları</div>
-            <a asp-controller="Otopark" asp-action="Index" class="btn btn-primary">
-                <i class="bi bi-p-square"></i> Otopark Sayfasına Git
-            </a>
         </div>
     </div>
 
