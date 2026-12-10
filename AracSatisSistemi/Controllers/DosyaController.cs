@@ -38,17 +38,6 @@ namespace AracSatisSistemi.Controllers
             ViewBag.DurumFiltre = durumFiltre;
             var liste = await sorgu.OrderByDescending(d => d.KayitTarihi).ToListAsync();
 
-            // "Satış Öncesi Liste" mini-formu için: Satış Tarihi serbest bir tarih girişi
-            // (bkz. Views/Dosya/Index.cshtml) - sabit bir takvim/liste ile SINIRLANMAZ,
-            // herhangi bir tarih seçilebilir. Buradaki sayılar yalnızca o tarihte/türde
-            // kaç dosyanın gerçekten beklediğini gösteren canlı bir ipucu doldurmak için
-            // kullanılır (kullanıcı talebi: "sabit tarihler olmasın").
-            var (birinciSayilari, ikinciSayilari, pazarlikSayisi, madde6183Sayisi) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
-            ViewBag.BirinciSatisSayilari = birinciSayilari;
-            ViewBag.IkinciSatisSayilari = ikinciSayilari;
-            ViewBag.PazarlikSayisi = pazarlikSayisi;
-            ViewBag.Madde6183Sayisi = madde6183Sayisi;
-
             return View(liste);
         }
 

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AracSatisSistemi.Data;
 using AracSatisSistemi.Models;
+using AracSatisSistemi.Services;
 using ClosedXML.Excel;
 
 namespace AracSatisSistemi.Controllers
@@ -303,6 +304,19 @@ namespace AracSatisSistemi.Controllers
                 // Bu iki tür, listeden değil doğrudan bir dosya no seçilip tek bir dosya için
                 // özet sıra + Görüntüle/Yazdır eylemleriyle çalışır (bkz. Index.cshtml).
                 ViewBag.TekilDosya = await _db.Dosyalar.FirstOrDefaultAsync(d => d.DosyaNo == dosyaNo);
+            }
+            else if (tutanakTuru is "oncesi1satis" or "oncesi2satis" or "oncesipazarlik" or "oncesi6183")
+            {
+                // "Satış Öncesi Liste": listeden değil, bu türe özel bir Satış Tarihi seçilip
+                // DosyaController.SatisOncesiListe'ye Görüntüle/Yazdır ile gidilerek çalışır
+                // (bkz. Index.cshtml) - ekrandaki "X dosya bekliyor" ipucu için gerçek bekleyen
+                // dosya sayıları burada hazırlanıyor (bkz. kullanıcı talebi: bu özellik Dosya
+                // Ara'dan ayrılıp Tutanak ve Raporlar'a taşındı).
+                var (birinciSayilari, ikinciSayilari, pazarlikSayisi, madde6183Sayisi) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
+                ViewBag.OncesiBirinciSayilari = birinciSayilari;
+                ViewBag.OncesiIkinciSayilari = ikinciSayilari;
+                ViewBag.OncesiPazarlikSayisi = pazarlikSayisi;
+                ViewBag.OncesiMadde6183Sayisi = madde6183Sayisi;
             }
 
             return View(veri);

@@ -1,15 +1,10 @@
 @model List<Dosya>
 @{
     ViewData["Title"] = "Dosya Listesi";
-    var birinciSayilari = (Dictionary<DateTime, int>)ViewBag.BirinciSatisSayilari;
-    var ikinciSayilari = (Dictionary<DateTime, int>)ViewBag.IkinciSatisSayilari;
-    var pazarlikSayisi = (int)ViewBag.PazarlikSayisi;
-    var madde6183Sayisi = (int)ViewBag.Madde6183Sayisi;
-    string TarihAnahtar(DateTime t) => t.ToString("yyyy-MM-dd");
 }
 <div class="liste-baslik">
     <i class="bi bi-search"></i>
-    <h3>Dosya Ara / Satış Öncesi Liste</h3>
+    <h3>Dosya Ara / Listele</h3>
 </div>
 
 <div class="card p-3 mb-4">
@@ -32,69 +27,6 @@
         </div>
     </form>
 </div>
-
-<div class="card p-3 mb-4 no-print">
-    <div class="form-section-title">Satış Öncesi Liste</div>
-    <p class="text-muted small mb-2">
-        İhaleden önce komisyona dağıtılacak, "Satış Sonucu"/"SB/MB" sütunları elle doldurulacak
-        boş bir çıktı hazırlar - yukarıdaki aramanın tam tersi: tek bir dosya yerine, seçilen
-        türü bekleyen TÜM dosyaları listeler. 1./2. Satış'ta tarih bir filtredir (o tarihte
-        bekleyenler listelenir); Pazarlık ve 6183/86 Tek Satış'ta ise sabit bir takvim tarihi
-        olmadığından tarih yalnızca çıktının üstüne yazılır, havuzdaki TÜM bekleyen dosyalar listelenir.
-    </p>
-    <form method="get" asp-action="SatisOncesiListe" class="row g-3 align-items-end">
-        <div class="col-md-3">
-            <label class="form-label">Satış Türü</label>
-            <select class="form-select" name="tur" id="satisOncesiTurSecim">
-                <option value="1">1. Satış</option>
-                <option value="2">2. Satış</option>
-                <option value="3">Pazarlık</option>
-                <option value="4">6183/86 Tek Satış</option>
-            </select>
-        </div>
-        <div class="col-md-4">
-            <label class="form-label">Satış Tarihi</label>
-            <input type="date" class="form-control" name="tarih" id="satisOncesiTarihSecim" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
-            <div class="form-text" id="satisOncesiBekleyenEtiket"></div>
-        </div>
-        <div class="col-md-3">
-            <button type="submit" class="btn btn-primary"><i class="bi bi-list-ul"></i> Listele</button>
-        </div>
-    </form>
-</div>
-
-<script>
-    (function () {
-        const turSecim = document.getElementById('satisOncesiTurSecim');
-        const tarihSecim = document.getElementById('satisOncesiTarihSecim');
-        const etiketAlani = document.getElementById('satisOncesiBekleyenEtiket');
-        if (!turSecim || !tarihSecim || !etiketAlani) return;
-
-        const birinciSayilari = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(birinciSayilari.ToDictionary(kv => TarihAnahtar(kv.Key), kv => kv.Value)));
-        const ikinciSayilari = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ikinciSayilari.ToDictionary(kv => TarihAnahtar(kv.Key), kv => kv.Value)));
-        const pazarlikSayisi = @pazarlikSayisi;
-        const madde6183Sayisi = @madde6183Sayisi;
-
-        function etiketiGuncelle() {
-            switch (turSecim.value) {
-                case '2':
-                    etiketAlani.textContent = `${ikinciSayilari[tarihSecim.value] || 0} dosya bu tarihte 2. Satış'ı bekliyor`;
-                    break;
-                case '3':
-                    etiketAlani.textContent = `${pazarlikSayisi} dosya Pazarlık havuzunda bekliyor (tarihten bağımsız)`;
-                    break;
-                case '4':
-                    etiketAlani.textContent = `${madde6183Sayisi} dosya 6183/86 Tek Satış havuzunda bekliyor (tarihten bağımsız)`;
-                    break;
-                default:
-                    etiketAlani.textContent = `${birinciSayilari[tarihSecim.value] || 0} dosya bu tarihte 1. Satış'ı bekliyor`;
-            }
-        }
-        turSecim.addEventListener('change', etiketiGuncelle);
-        tarihSecim.addEventListener('change', etiketiGuncelle);
-        etiketiGuncelle();
-    })();
-</script>
 
 <div class="card p-3">
     <div class="table-responsive">
