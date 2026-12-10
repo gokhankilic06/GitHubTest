@@ -38,18 +38,16 @@ namespace AracSatisSistemi.Controllers
             ViewBag.DurumFiltre = durumFiltre;
             var liste = await sorgu.OrderByDescending(d => d.KayitTarihi).ToListAsync();
 
-            // "Satış Öncesi Liste" mini-formu için: Satış Takvimi'ndeki yaklaşan tarihler ve
-            // her tarihte 1./2. Satış'ını bekleyen dosya sayıları (bkz. Komisyon İşlemleri'ndeki
-            // aynı desen).
-            var bugun = DateTime.Today;
-            ViewBag.SatisGunleri = await _db.SatisTarihleri
-                .Where(t => t.Tarih >= bugun)
-                .OrderBy(t => t.Tarih)
-                .Select(t => t.Tarih)
-                .ToListAsync();
-            var (birinciSayilari, ikinciSayilari) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
+            // "Satış Öncesi Liste" mini-formu için: Satış Tarihi serbest bir tarih girişi
+            // (bkz. Views/Dosya/Index.cshtml) - sabit bir takvim/liste ile SINIRLANMAZ,
+            // herhangi bir tarih seçilebilir. Buradaki sayılar yalnızca o tarihte/türde
+            // kaç dosyanın gerçekten beklediğini gösteren canlı bir ipucu doldurmak için
+            // kullanılır (kullanıcı talebi: "sabit tarihler olmasın").
+            var (birinciSayilari, ikinciSayilari, pazarlikSayisi, madde6183Sayisi) = await SatisTakvimiYardimcisi.PlanliDosyaSayilariGetir(_db);
             ViewBag.BirinciSatisSayilari = birinciSayilari;
             ViewBag.IkinciSatisSayilari = ikinciSayilari;
+            ViewBag.PazarlikSayisi = pazarlikSayisi;
+            ViewBag.Madde6183Sayisi = madde6183Sayisi;
 
             return View(liste);
         }
@@ -67,7 +65,13 @@ namespace AracSatisSistemi.Controllers
         public async Task<IActionResult> SatisOncesiListeExcelIndir(SatisTuru tur, DateTime tarih)
         {
             var dosyalar = await SatisOncesiListeYardimcisi.Getir(_db, tur, tarih);
-            var turGorunen = tur == SatisTuru.IkinciSatis ? "2. Satış" : "1. Satış";
+            var turDosyaAdi = tur switch
+            {
+                SatisTuru.IkinciSatis => "2_Satis",
+                SatisTuru.Pazarlik => "Pazarlik",
+                SatisTuru.Madde6183_86 => "6183_86_Tek_Satis",
+                _ => "1_Satis"
+            };
 
             using var wb = new XLWorkbook();
             var ws = wb.Worksheets.Add("Satis_Oncesi_Liste");
@@ -108,7 +112,7 @@ namespace AracSatisSistemi.Controllers
             wb.SaveAs(stream);
             stream.Position = 0;
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"SatisOncesiListe_{turGorunen.Replace(". ", "_").Replace(" ", "")}_{tarih:yyyyMMdd}.xlsx");
+                $"SatisOncesiListe_{turDosyaAdi}_{tarih:yyyyMMdd}.xlsx");
         }
 
         // GET: /Dosya/Details/5

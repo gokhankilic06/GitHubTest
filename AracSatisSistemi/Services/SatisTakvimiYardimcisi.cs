@@ -10,8 +10,11 @@ namespace AracSatisSistemi.Services
     {
         // Her takvim tarihi için o tarihte 1./2. Satış'ını BEKLEYEN (henüz sonucu
         // girilmemiş) dosya sayısını hesaplar; takvimi "Satış Sonuçlarını Gir" akışına
-        // doğrudan bağlayan sayaç + bağlantı için kullanılır.
-        public static async Task<(Dictionary<DateTime, int> Birinci, Dictionary<DateTime, int> Ikinci)> PlanliDosyaSayilariGetir(AppDbContext db)
+        // doğrudan bağlayan sayaç + bağlantı için kullanılır. Pazarlık ve 6183/86'nın ise
+        // (1./2. Satış'ın aksine) sabit bir takvim tarihi yoktur - dosyalar tek bir havuzda
+        // kümülatif birikir (bkz. PazarlikController) - bu yüzden bunlar için tarihe göre
+        // değil, toplam bekleyen dosya sayısı olarak dönülür.
+        public static async Task<(Dictionary<DateTime, int> Birinci, Dictionary<DateTime, int> Ikinci, int PazarlikSayisi, int Madde6183Sayisi)> PlanliDosyaSayilariGetir(AppDbContext db)
         {
             var aktifDosyalar = await db.Dosyalar.Include(d => d.Satislar)
                 .Where(d => d.Durum == DosyaDurumu.Kayitli || d.Durum == DosyaDurumu.SatisaCikti)
@@ -23,8 +26,10 @@ namespace AracSatisSistemi.Services
             var ikinci = aktifDosyalar.Where(d => d.Asama == Dosya.SurecAsamasi.IkinciSatisBekliyor)
                 .GroupBy(d => d.Satis2Tarihi.Date)
                 .ToDictionary(g => g.Key, g => g.Count());
+            var pazarlikSayisi = aktifDosyalar.Count(d => d.Asama == Dosya.SurecAsamasi.PazarlikBekliyor);
+            var madde6183Sayisi = aktifDosyalar.Count(d => d.Asama == Dosya.SurecAsamasi.Madde6183_86Bekliyor);
 
-            return (birinci, ikinci);
+            return (birinci, ikinci, pazarlikSayisi, madde6183Sayisi);
         }
     }
 }

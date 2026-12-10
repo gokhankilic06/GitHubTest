@@ -3,7 +3,13 @@
 @{
     var tur = (SatisTuru)ViewBag.Tur;
     var tarih = (DateTime)ViewBag.Tarih;
-    var turGorunen = tur == SatisTuru.IkinciSatis ? "2. SATIŞ" : "1. SATIŞ";
+    var turGorunen = tur switch
+    {
+        SatisTuru.IkinciSatis => "2. SATIŞ",
+        SatisTuru.Pazarlik => "PAZARLIK",
+        SatisTuru.Madde6183_86 => "6183/86 TEK SATIŞ",
+        _ => "1. SATIŞ"
+    };
     ViewData["Title"] = "Satış Öncesi Liste";
     var trTR = new System.Globalization.CultureInfo("tr-TR");
     string ParaFormat(decimal deger) => deger.ToString("N2", trTR);
@@ -72,7 +78,7 @@
                 }
                 @if (!Model.Any())
                 {
-                    <tr><td colspan="11" class="text-center text-muted">Bu tarihte @(tur == SatisTuru.IkinciSatis ? "2." : "1.") Satış'ı bekleyen dosya yok.</td></tr>
+                    <tr><td colspan="11" class="text-center text-muted">@(tur == SatisTuru.Pazarlik || tur == SatisTuru.Madde6183_86 ? $"{turGorunen} bekleyen dosya yok." : $"Bu tarihte {turGorunen} bekleyen dosya yok.")</td></tr>
                 }
             </tbody>
             @if (Model.Any())
