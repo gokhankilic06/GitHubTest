@@ -1,0 +1,98 @@
+@model List<AracSatisSistemi.Controllers.IstatistikController.SatisOraniSatiri>
+@{
+    ViewData["Title"] = "Vergi Dairesi Satış Oranları";
+    var trTR = new System.Globalization.CultureInfo("tr-TR");
+    int yil = (int)ViewBag.Yil;
+    var yillar = (List<int>)ViewBag.Yillar;
+    string Adet(int a) => a == 0 ? "-" : a.ToString();
+    string Oran(decimal d) => d == 0 ? "-" : d.ToString("N3", trTR);
+
+    var toplam = new AracSatisSistemi.Controllers.IstatistikController.SatisOraniSatiri
+    {
+        VergiDairesiAdi = "TOPLAM",
+        SatisAdedi = Model.Sum(s => s.SatisAdedi),
+        SatisOrani = Model.Sum(s => s.SatisOrani)
+    };
+}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
+    <h3>Vergi Dairesi Satış Oranları</h3>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-dark" asp-action="Index"><i class="bi bi-arrow-left"></i> Geri</a>
+        <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
+        <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
+        <a class="btn btn-outline-success" asp-action="SatisOraniExcelIndir" asp-route-yil="@yil"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
+    </div>
+</div>
+
+<div class="card p-3 mb-3 no-print">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label">Yıl</label>
+            <select class="form-select" name="yil">
+                @foreach (var y in yillar)
+                {
+                    <option value="@y" selected="@(y == yil)">@y</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Göster</button>
+        </div>
+    </form>
+</div>
+
+<div id="yazdirAlani" class="a4-sayfa">
+    <div class="text-center mb-3 pb-2 border-bottom">
+        <h4 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h4>
+        <h5 class="fw-bold mb-0">VERGİ DAİRESİ BAZINDA @yil YILI SATIŞ ORANI TABLOSU</h5>
+    </div>
+
+    <table class="table table-bordered table-sm align-middle">
+        <thead class="table-light text-center">
+            <tr>
+                <th class="text-start">VERGİ DAİRELERİ</th>
+                <th>SATIŞ ADEDİ</th>
+                <th>SATIŞ ORANI</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Model)
+            {
+                <tr>
+                    <td class="text-start">@s.VergiDairesiAdi</td>
+                    <td class="text-center">@Adet(s.SatisAdedi)</td>
+                    <td class="text-center">@Oran(s.SatisOrani)</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="fw-bold table-light">
+                <td class="text-start">TOPLAM</td>
+                <td class="text-center">@Adet(toplam.SatisAdedi)</td>
+                <td class="text-center">@Oran(toplam.SatisOrani)</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        function _pdfUret(devamEt) {
+            const alan = document.getElementById('yazdirAlani');
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 10 }).then(devamEt);
+        }
+
+        function pdfOlarakKaydet() {
+            _pdfUret(pdf => pdf.save('SatisOranlari_@(yil).pdf'));
+        }
+
+        function yazdirTemiz() {
+            _pdfUret(pdf => {
+                pdf.autoPrint();
+                window.open(pdf.output('bloburl'), '_blank');
+            });
+        }
+    </script>
+}
