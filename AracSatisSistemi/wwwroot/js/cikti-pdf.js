@@ -19,7 +19,19 @@ function alanDanPdfOlustur(alan, pdf, secenekler) {
     const genislik = sayfaGenislikMm - (2 * kenarBosluk);
     const kullanilabilirYukseklikMm = sayfaYukseklikMm - (2 * kenarBosluk);
 
+    // Ekrandaki "sayfa" alanının (.a4-sayfa/.yatay-sayfa vb.) kendi çerçeve çizgisi
+    // (border: 1px solid ...), sadece gerçek tarayıcı yazdırmasında (@media print)
+    // kaldırılıyordu - ama bu fonksiyon html2canvas ile ekranı OLDUĞU GİBİ görüntü
+    // olarak yakaladığından (gerçek bir yazdırma değil), o kural hiç devreye girmeden
+    // çerçeve PDF'e/çıktıya da çiziliyordu. Yakalamadan hemen önce dıştaki çerçeveyi
+    // geçici olarak kaldırıp sonra geri koyarak, tüm çıktılarda (hangi sayfadan
+    // alınırsa alınsın) bu istenmeyen dikdörtgen kaldırılmış olur - tablo hücrelerinin
+    // kendi çizgileri gibi asıl içeriğe ait çizgiler buna dahil değil, dokunulmuyor.
+    const eskiCerceve = alan.style.border;
+    alan.style.border = 'none';
+
     return html2canvas(alan, { scale: 2 }).then(canvas => {
+        alan.style.border = eskiCerceve;
         const pxPerMm = canvas.width / genislik;
         const sayfaYukseklikPx = Math.floor(kullanilabilirYukseklikMm * pxPerMm);
 
@@ -60,5 +72,8 @@ function alanDanPdfOlustur(alan, pdf, secenekler) {
             ilkParca = false;
         }
         return pdf;
+    }).catch(hata => {
+        alan.style.border = eskiCerceve;
+        throw hata;
     });
 }
