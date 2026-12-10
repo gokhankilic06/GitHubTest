@@ -149,6 +149,9 @@ a .card:hover, .card.menu-card:hover {
 .letterhead {
     border-bottom: 2px solid var(--brand-1) !important;
 }
+.letterhead h4 {
+    font-size: 1.15rem;
+}
 
 .bilgi-serit {
     width: 100%;
@@ -181,9 +184,8 @@ a .card:hover, .card.menu-card:hover {
     text-align: center;
 }
 .detay-tablo .etiket {
-    background: #f8fafc;
     font-weight: 600;
-    color: #334155;
+    color: #1e293b;
     width: 1%;
     white-space: nowrap;
     text-align: left;
@@ -194,7 +196,6 @@ a .card:hover, .card.menu-card:hover {
     align-items: center;
     gap: .45rem;
     border: 1px solid #cbd5e1;
-    background: #f8fafc;
     border-radius: .5rem;
     padding: .45rem 1rem;
 }
@@ -217,9 +218,8 @@ a .card:hover, .card.menu-card:hover {
     text-align: center;
 }
 .satis-tablo th {
-    background: #f8fafc;
     font-weight: 600;
-    color: #334155;
+    color: #1e293b;
 }
 
 .durum-rozet {
