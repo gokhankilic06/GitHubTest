@@ -459,21 +459,22 @@ namespace AracSatisSistemi.Controllers
             return $"{baslangicAdi} {baslangic.Year} - {bitisAdi} {bitis.Year} ({donemAySayisi} AYLIK) SATIŞ İSTATİSTİĞİ";
         }
 
+        // Bu sistemdeki dosyaların "Vergi Dairesi Adı" alanı (bkz. DosyaController.Create -
+        // ViewBag.AnkaraVergiDaireleri) yalnızca Ankara'daki vergi dairelerinden seçilebildiği
+        // için, vergi dairesi bazında dökülen raporların satır listesi de bu sabit kümeden
+        // gelir - böylece henüz hiç dosyası olmayan bir Ankara vergi dairesi de (ör. Akyurt)
+        // sıfır değerlerle listede görünür, tıpkı elle tutulan kâğıt tablolardaki gibi.
+        private async Task<List<string>> AnkaraVergiDaireleriListesi()
+        {
+            return await _db.VergiDaireleri.Where(v => v.Sehir == "Ankara").OrderBy(v => v.Ad).Select(v => v.Ad).ToListAsync();
+        }
+
         private async Task<List<AylikDonemSatiri>> AylikRaporVerisiGetir(DateTime donemBaslangic, DateTime donemBitis)
         {
             var oncekiGunSonu = donemBaslangic.AddDays(-1);
 
             var dosyalar = await _db.Dosyalar.Include(d => d.Satislar).Include(d => d.IptalIade).ToListAsync();
-
-            // Satır listesi "VergiDaireleri" referans tablosundan değil (bu tablo Türkiye
-            // genelini kapsar, bu sistemdeki dosyalarla ilgisiz yüzlerce satır içerir),
-            // bu sistemde GERÇEKTEN kullanılmış (en az bir dosyada geçen) vergi dairelerinden
-            // oluşur - raporun fotoğraftaki örnekte olduğu gibi yalnızca bu sistemin ilgili
-            // olduğu (Ankara) vergi dairelerini listelemesi için.
-            var trTR = new System.Globalization.CultureInfo("tr-TR");
-            var vergiDaireleriSirali = dosyalar.Select(d => d.VergiDairesiAdi).Distinct()
-                .OrderBy(ad => ad, StringComparer.Create(trTR, false))
-                .ToList();
+            var vergiDaireleriSirali = await AnkaraVergiDaireleriListesi();
 
             var sonuc = new List<AylikDonemSatiri>();
             foreach (var vd in vergiDaireleriSirali)
@@ -682,6 +683,125 @@ namespace AracSatisSistemi.Controllers
             stream.Position = 0;
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"AylikIstatistik_{donemBaslangic:yyyyMM}_{donemBitis:yyyyMM}.xlsx");
+        }
+
+        // ==================== YILLIK GENEL SATIŞ İSTATİSTİK TABLOSU ====================
+        // "VERGİ DAİRESİ BAZINDA 2025 YILI GENEL SATIŞ İSTATİSTİK TABLOSU" tarzı, daha sade
+        // bir yıllık özet: her vergi dairesi için o yıl SATILMIŞ (SatisSonucu=Satıldı) araç
+        // sayısı, "V.D. Adına" (dosyanın Alacaklı Vergi Dairesi'nin kendisi olduğu, yani
+        // kendi borçlusu için sattığı) ve "Niyabeten" (Alacaklı Vergi Dairesi FARKLI bir
+        // vergi dairesi olduğu, yani o vergi dairesi ADINA niyabeten satış yaptığı) olarak
+        // ikiye ayrılır.
+        public class YillikOzetSatiri
+        {
+            public string VergiDairesiAdi { get; set; } = string.Empty;
+            public int VDAdinaAdet { get; set; }
+            public int NiyabetenAdet { get; set; }
+            public int AracSayisi => VDAdinaAdet + NiyabetenAdet;
+            public decimal SatisTutari { get; set; }
+        }
+
+        // Alacaklı Vergi Dairesi boş bırakılmışsa (bu alan zorunlu değildir) "kendi adına"
+        // sayılır - niyabeten olduğu yalnızca AYRI ve dolu bir vergi dairesi girildiğinde
+        // kesinleşir.
+        private static bool NiyabetenMi(Dosya d) =>
+            !string.IsNullOrWhiteSpace(d.AlacakliVergiDairesi) && d.AlacakliVergiDairesi != d.VergiDairesiAdi;
+
+        private async Task<List<YillikOzetSatiri>> YillikOzetVerisiGetir(int yil)
+        {
+            var dosyalar = await _db.Dosyalar.Include(d => d.Satislar).ToListAsync();
+            var vergiDaireleriSirali = await AnkaraVergiDaireleriListesi();
+
+            var sonuc = new List<YillikOzetSatiri>();
+            foreach (var vd in vergiDaireleriSirali)
+            {
+                var satir = new YillikOzetSatiri { VergiDairesiAdi = vd };
+                foreach (var d in dosyalar.Where(d => d.VergiDairesiAdi == vd))
+                {
+                    var satisKaydi = d.Satislar.FirstOrDefault(s => s.SatisSonucu == SatisSonucu.Satildi && s.SatisTarihi.Year == yil);
+                    if (satisKaydi == null) continue;
+
+                    if (NiyabetenMi(d)) satir.NiyabetenAdet++; else satir.VDAdinaAdet++;
+                    satir.SatisTutari += satisKaydi.SatisBedeli ?? 0m;
+                }
+                sonuc.Add(satir);
+            }
+            return sonuc;
+        }
+
+        public async Task<IActionResult> Yillik(int? yil)
+        {
+            var seciliYil = yil ?? DateTime.Today.Year;
+            var satirlar = await YillikOzetVerisiGetir(seciliYil);
+
+            ViewBag.Yil = seciliYil;
+            var yillar = await _db.Dosyalar.Select(d => d.KayitTarihi.Year)
+                .Union(_db.Satislar.Select(s => s.SatisTarihi.Year))
+                .Union(new[] { DateTime.Today.Year })
+                .Distinct().OrderByDescending(y => y).ToListAsync();
+            ViewBag.Yillar = yillar;
+
+            return View(satirlar);
+        }
+
+        public async Task<IActionResult> YillikExcelIndir(int yil)
+        {
+            var satirlar = await YillikOzetVerisiGetir(yil);
+
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Yıllık Özet");
+
+            ws.Range(1, 1, 1, 5).Merge().Value = $"VERGİ DAİRESİ BAZINDA {yil} YILI GENEL SATIŞ İSTATİSTİK TABLOSU";
+            ws.Cell(1, 1).Style.Font.Bold = true;
+            ws.Cell(1, 1).Style.Font.FontSize = 14;
+            ws.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            ws.Cell(2, 1).Value = "VERGİ DAİRELERİ";
+            ws.Cell(2, 2).Value = "V.D.ADINA";
+            ws.Cell(2, 3).Value = "NİYABETEN";
+            ws.Cell(2, 4).Value = "ARAÇ SAYISI";
+            ws.Cell(2, 5).Value = "SATIŞ TUTARI";
+            var basliklarAlani = ws.Range(2, 1, 2, 5);
+            basliklarAlani.Style.Font.Bold = true;
+            basliklarAlani.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            basliklarAlani.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            basliklarAlani.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+            var satirNo = 3;
+            void SatirYaz(YillikOzetSatiri s, bool kalin)
+            {
+                ws.Cell(satirNo, 1).Value = s.VergiDairesiAdi;
+                ws.Cell(satirNo, 2).Value = s.VDAdinaAdet;
+                ws.Cell(satirNo, 3).Value = s.NiyabetenAdet;
+                ws.Cell(satirNo, 4).Value = s.AracSayisi;
+                ws.Cell(satirNo, 5).Value = s.SatisTutari;
+                ws.Cell(satirNo, 5).Style.NumberFormat.Format = "#,##0.00";
+                var satirAlani = ws.Range(satirNo, 1, satirNo, 5);
+                satirAlani.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                satirAlani.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                if (kalin) satirAlani.Style.Font.Bold = true;
+                satirNo++;
+            }
+
+            foreach (var s in satirlar) SatirYaz(s, false);
+
+            var toplam = new YillikOzetSatiri
+            {
+                VergiDairesiAdi = "TOPLAM",
+                VDAdinaAdet = satirlar.Sum(s => s.VDAdinaAdet),
+                NiyabetenAdet = satirlar.Sum(s => s.NiyabetenAdet),
+                SatisTutari = satirlar.Sum(s => s.SatisTutari)
+            };
+            SatirYaz(toplam, true);
+
+            ws.Columns().AdjustToContents();
+            ws.SheetView.FreezeRows(2);
+
+            using var stream = new MemoryStream();
+            wb.SaveAs(stream);
+            stream.Position = 0;
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"YillikOzet_{yil}.xlsx");
         }
     }
 }
