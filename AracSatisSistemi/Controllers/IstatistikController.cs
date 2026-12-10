@@ -435,10 +435,32 @@ namespace AracSatisSistemi.Controllers
             return !(kesimTarihi.Date > sonTarih.Date);
         }
 
-        private async Task<List<AylikDonemSatiri>> AylikRaporVerisiGetir(int yil, int ay)
+        // "ay" = dönemin BİTTİĞİ ay; donemAySayisi = 1 ise tek ay (eski davranış), 2/3/4/6/12
+        // ise o ay dahil geriye doğru o kadar ayı kapsayan bir aralık (ör. ay=Aralık,
+        // donemAySayisi=3 ise Ekim-Kasım-Aralık birlikte).
+        private static (DateTime Baslangic, DateTime Bitis) DonemAraligiHesapla(int yil, int ay, int donemAySayisi)
         {
-            var donemBaslangic = new DateTime(yil, ay, 1);
-            var donemBitis = donemBaslangic.AddMonths(1).AddDays(-1);
+            var bitisAyiBaslangic = new DateTime(yil, ay, 1);
+            var bitis = bitisAyiBaslangic.AddMonths(1).AddDays(-1);
+            var baslangic = bitisAyiBaslangic.AddMonths(-(donemAySayisi - 1));
+            return (baslangic, bitis);
+        }
+
+        private static string DonemBasligi(DateTime baslangic, DateTime bitis, int donemAySayisi)
+        {
+            var trTR = new System.Globalization.CultureInfo("tr-TR");
+            if (donemAySayisi == 1)
+            {
+                var ayAdi = trTR.DateTimeFormat.GetMonthName(bitis.Month).ToUpper(trTR);
+                return $"{bitis.Year}/{ayAdi} AYI SATIŞ İSTATİSTİĞİ";
+            }
+            var baslangicAdi = trTR.DateTimeFormat.GetMonthName(baslangic.Month).ToUpper(trTR);
+            var bitisAdi = trTR.DateTimeFormat.GetMonthName(bitis.Month).ToUpper(trTR);
+            return $"{baslangicAdi} {baslangic.Year} - {bitisAdi} {bitis.Year} ({donemAySayisi} AYLIK) SATIŞ İSTATİSTİĞİ";
+        }
+
+        private async Task<List<AylikDonemSatiri>> AylikRaporVerisiGetir(DateTime donemBaslangic, DateTime donemBitis)
+        {
             var oncekiGunSonu = donemBaslangic.AddDays(-1);
 
             var dosyalar = await _db.Dosyalar.Include(d => d.Satislar).Include(d => d.IptalIade).ToListAsync();
@@ -528,16 +550,19 @@ namespace AracSatisSistemi.Controllers
             return sonuc;
         }
 
-        public async Task<IActionResult> Aylik(int? yil, int? ay)
+        public async Task<IActionResult> Aylik(int? yil, int? ay, int donemAySayisi = 1)
         {
             var bugun = DateTime.Today;
             var seciliYil = yil ?? bugun.Year;
             var seciliAy = ay ?? bugun.Month;
+            var (donemBaslangic, donemBitis) = DonemAraligiHesapla(seciliYil, seciliAy, donemAySayisi);
 
-            var satirlar = await AylikRaporVerisiGetir(seciliYil, seciliAy);
+            var satirlar = await AylikRaporVerisiGetir(donemBaslangic, donemBitis);
 
             ViewBag.Yil = seciliYil;
             ViewBag.Ay = seciliAy;
+            ViewBag.DonemAySayisi = donemAySayisi;
+            ViewBag.DonemBasligi = DonemBasligi(donemBaslangic, donemBitis, donemAySayisi);
             var yillar = await _db.Dosyalar.Select(d => d.KayitTarihi.Year)
                 .Union(_db.Satislar.Select(s => s.SatisTarihi.Year))
                 .Union(new[] { bugun.Year })
@@ -547,15 +572,16 @@ namespace AracSatisSistemi.Controllers
             return View(satirlar);
         }
 
-        public async Task<IActionResult> AylikExcelIndir(int yil, int ay)
+        public async Task<IActionResult> AylikExcelIndir(int yil, int ay, int donemAySayisi = 1)
         {
-            var satirlar = await AylikRaporVerisiGetir(yil, ay);
-            var ayAdi = new System.Globalization.CultureInfo("tr-TR").DateTimeFormat.GetMonthName(ay).ToUpper(new System.Globalization.CultureInfo("tr-TR"));
+            var (donemBaslangic, donemBitis) = DonemAraligiHesapla(yil, ay, donemAySayisi);
+            var satirlar = await AylikRaporVerisiGetir(donemBaslangic, donemBitis);
+            var baslik = DonemBasligi(donemBaslangic, donemBitis, donemAySayisi);
 
             using var wb = new XLWorkbook();
             var ws = wb.Worksheets.Add("Aylık İstatistik");
 
-            ws.Range(1, 1, 1, 18).Merge().Value = $"{yil}/{ayAdi} AYI SATIŞ İSTATİSTİĞİ";
+            ws.Range(1, 1, 1, 18).Merge().Value = baslik;
             ws.Cell(1, 1).Style.Font.Bold = true;
             ws.Cell(1, 1).Style.Font.FontSize = 14;
             ws.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -569,9 +595,9 @@ namespace AracSatisSistemi.Controllers
             ws.Cell(2, 1).Value = "VERGİ DAİRESİ";
             ws.Range(2, 1, 3, 1).Merge();
             var sutun = 2;
-            foreach (var (baslik, adet) in gruplar)
+            foreach (var (grupBasligi, adet) in gruplar)
             {
-                ws.Range(2, sutun, 2, sutun + adet - 1).Merge().Value = baslik;
+                ws.Range(2, sutun, 2, sutun + adet - 1).Merge().Value = grupBasligi;
                 if (adet == 3)
                 {
                     ws.Cell(3, sutun).Value = "SATIŞ BEDELİ";
@@ -655,7 +681,7 @@ namespace AracSatisSistemi.Controllers
             wb.SaveAs(stream);
             stream.Position = 0;
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"AylikIstatistik_{yil}_{ay:00}.xlsx");
+                $"AylikIstatistik_{donemBaslangic:yyyyMM}_{donemBitis:yyyyMM}.xlsx");
         }
     }
 }
