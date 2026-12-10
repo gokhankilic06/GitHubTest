@@ -381,5 +381,281 @@ namespace AracSatisSistemi.Controllers
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"Istatistik_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
         }
+
+        // ==================== AYLIK VERGİ DAİRESİ İSTATİSTİĞİ ====================
+        // "2026/HAZİRAN AYI SATIŞ İSTATİSTİĞİ" tarzı, seçilen ay/yıl için vergi dairesi
+        // bazında satır satır dökülen özet rapor. Yukarıdaki filtreli dosya/satış listesinden
+        // farklı olarak burada her vergi dairesi TEK bir satırda, dönem akışının aşamalarına
+        // (devir -> gelen -> iptal -> satışa sunulan -> satış sonucu -> pazarlığa kalan) göre
+        // kırılmış adet/tutar toplamlarıyla gösterilir.
+        public class AylikDonemSatiri
+        {
+            public string VergiDairesiAdi { get; set; } = string.Empty;
+            public int DevirPazarlikAdet { get; set; }
+            public decimal DevirPazarlikMuhBedel { get; set; }
+            public int BuDonemGelenAdet { get; set; }
+            public decimal BuDonemGelenMuhBedel { get; set; }
+            public int BuDonemIptalAdet { get; set; }
+            public decimal BuDonemIptalMuhBedel { get; set; }
+            public int SatisaSunulanAdet { get; set; }
+            public decimal SatisaSunulanMuhBedel { get; set; }
+            public int IhaleliSatisAdet { get; set; }
+            public decimal IhaleliSatisMuhBedel { get; set; }
+            public int PazarlikSonucuSatisAdet { get; set; }
+            public decimal PazarlikSonucuSatisMuhBedel { get; set; }
+            public decimal ToplamSatisBedeli { get; set; }
+            public decimal ToplamKdv { get; set; }
+            public decimal ToplamDv { get; set; }
+            public int PazarligaKalanAdet { get; set; }
+            public decimal PazarligaKalanMuhBedel { get; set; }
+        }
+
+        // Bir dosyanın, kesimTarihi itibarıyla "Pazarlık Bekliyor" havuzunda olup olmadığını
+        // belirler - Dosya.Asama'nın PazarlikBekliyor dalının bire bir aynısı, tek farkla:
+        // sadece kesimTarihi'nden önce/o gün girilmiş satış kayıtları dikkate alınır ve süre
+        // kontrolünde DateTime.Today yerine kesimTarihi kullanılır. Böylece geçmiş bir ayın
+        // başında/sonunda o dosyanın pazarlıkta olup olmadığı geriye dönük hesaplanabilir
+        // (Asama özelliğinin kendisi her zaman "bugün itibarıyla"nı verir, geçmişi veremez).
+        private static bool PazarlikBekliyorMu(List<Satis> tumSatislar, DateTime kesimTarihi)
+        {
+            var satislar = tumSatislar.Where(s => s.SatisTarihi.Date <= kesimTarihi.Date).ToList();
+            var birinci = satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
+            if (birinci == null) return false;
+            var ikinci = satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
+            if (ikinci == null) return false;
+            if (birinci.SatisSonucu == SatisSonucu.AliciIslemYapmadi) return false;
+            if (ikinci.SatisSonucu != SatisSonucu.AliciCikmadi) return false;
+
+            var pazarlikDenemeleri = satislar.Where(s => s.SatisTuru == SatisTuru.Pazarlik).OrderBy(s => s.Id).ToList();
+            var sonPazarlik = pazarlikDenemeleri.LastOrDefault();
+            if (sonPazarlik == null) return true;
+            if (sonPazarlik.SatisSonucu != SatisSonucu.AliciCikmadi) return false; // Satıldı ya da Alıcı İşlem Yapmadı: havuzdan çıkmış
+
+            var sonTarih = pazarlikDenemeleri.First().SatisTarihi.AddMonths(6).AddDays(15);
+            return !(kesimTarihi.Date > sonTarih.Date);
+        }
+
+        private async Task<List<AylikDonemSatiri>> AylikRaporVerisiGetir(int yil, int ay)
+        {
+            var donemBaslangic = new DateTime(yil, ay, 1);
+            var donemBitis = donemBaslangic.AddMonths(1).AddDays(-1);
+            var oncekiGunSonu = donemBaslangic.AddDays(-1);
+
+            var dosyalar = await _db.Dosyalar.Include(d => d.Satislar).Include(d => d.IptalIade).ToListAsync();
+
+            // Satır listesi "VergiDaireleri" referans tablosundan değil (bu tablo Türkiye
+            // genelini kapsar, bu sistemdeki dosyalarla ilgisiz yüzlerce satır içerir),
+            // bu sistemde GERÇEKTEN kullanılmış (en az bir dosyada geçen) vergi dairelerinden
+            // oluşur - raporun fotoğraftaki örnekte olduğu gibi yalnızca bu sistemin ilgili
+            // olduğu (Ankara) vergi dairelerini listelemesi için.
+            var trTR = new System.Globalization.CultureInfo("tr-TR");
+            var vergiDaireleriSirali = dosyalar.Select(d => d.VergiDairesiAdi).Distinct()
+                .OrderBy(ad => ad, StringComparer.Create(trTR, false))
+                .ToList();
+
+            var sonuc = new List<AylikDonemSatiri>();
+            foreach (var vd in vergiDaireleriSirali)
+            {
+                var satir = new AylikDonemSatiri { VergiDairesiAdi = vd };
+                foreach (var d in dosyalar.Where(d => d.VergiDairesiAdi == vd))
+                {
+                    var tumSatislar = d.Satislar;
+
+                    if (PazarlikBekliyorMu(tumSatislar, oncekiGunSonu))
+                    {
+                        satir.DevirPazarlikAdet++;
+                        satir.DevirPazarlikMuhBedel += d.MuhammenBedel;
+                    }
+
+                    if (d.KayitTarihi.Date >= donemBaslangic.Date && d.KayitTarihi.Date <= donemBitis.Date)
+                    {
+                        satir.BuDonemGelenAdet++;
+                        satir.BuDonemGelenMuhBedel += d.MuhammenBedel;
+                    }
+
+                    var iptalTarihi = d.IptalIade?.IptalYaziTarihi;
+                    if (d.Durum == DosyaDurumu.IptalEdildi && iptalTarihi.HasValue
+                        && iptalTarihi.Value.Date >= donemBaslangic.Date && iptalTarihi.Value.Date <= donemBitis.Date)
+                    {
+                        satir.BuDonemIptalAdet++;
+                        satir.BuDonemIptalMuhBedel += d.MuhammenBedel;
+                    }
+
+                    var buDonemIhaleDenemeleri = tumSatislar.Where(s =>
+                        (s.SatisTuru == SatisTuru.BirinciSatis || s.SatisTuru == SatisTuru.IkinciSatis) &&
+                        s.SatisTarihi.Date >= donemBaslangic.Date && s.SatisTarihi.Date <= donemBitis.Date).ToList();
+                    if (buDonemIhaleDenemeleri.Count > 0)
+                    {
+                        satir.SatisaSunulanAdet++;
+                        satir.SatisaSunulanMuhBedel += d.MuhammenBedel;
+
+                        var satilanIhale = buDonemIhaleDenemeleri.FirstOrDefault(s => s.SatisSonucu == SatisSonucu.Satildi);
+                        if (satilanIhale != null)
+                        {
+                            satir.IhaleliSatisAdet++;
+                            satir.IhaleliSatisMuhBedel += d.MuhammenBedel;
+                            satir.ToplamSatisBedeli += satilanIhale.SatisBedeli ?? 0m;
+                            satir.ToplamKdv += Math.Round((satilanIhale.SatisBedeli ?? 0m) * d.KdvOrani / 100m, 2);
+                            satir.ToplamDv += Math.Round((satilanIhale.SatisBedeli ?? 0m) * d.DamgaVergisiOrani / 1000m, 2);
+                        }
+                    }
+
+                    // Pazarlık ve 6183/86 Tek Satış: ikisi de ihalesiz (doğrudan) satış sonucu
+                    // olduğundan ve fotoğraftaki örnekte ayrı bir "6183/86" sütunu bulunmadığından
+                    // "Pazarlık Sonucu Yapılan Satış" bu ikisini birlikte kapsar.
+                    var buDonemPazarlikSatisi = tumSatislar.FirstOrDefault(s =>
+                        (s.SatisTuru == SatisTuru.Pazarlik || s.SatisTuru == SatisTuru.Madde6183_86) &&
+                        s.SatisSonucu == SatisSonucu.Satildi &&
+                        s.SatisTarihi.Date >= donemBaslangic.Date && s.SatisTarihi.Date <= donemBitis.Date);
+                    if (buDonemPazarlikSatisi != null)
+                    {
+                        satir.PazarlikSonucuSatisAdet++;
+                        satir.PazarlikSonucuSatisMuhBedel += d.MuhammenBedel;
+                        satir.ToplamSatisBedeli += buDonemPazarlikSatisi.SatisBedeli ?? 0m;
+                        satir.ToplamKdv += Math.Round((buDonemPazarlikSatisi.SatisBedeli ?? 0m) * d.KdvOrani / 100m, 2);
+                        satir.ToplamDv += Math.Round((buDonemPazarlikSatisi.SatisBedeli ?? 0m) * d.DamgaVergisiOrani / 1000m, 2);
+                    }
+
+                    if (PazarlikBekliyorMu(tumSatislar, donemBitis))
+                    {
+                        satir.PazarligaKalanAdet++;
+                        satir.PazarligaKalanMuhBedel += d.MuhammenBedel;
+                    }
+                }
+                sonuc.Add(satir);
+            }
+
+            return sonuc;
+        }
+
+        public async Task<IActionResult> Aylik(int? yil, int? ay)
+        {
+            var bugun = DateTime.Today;
+            var seciliYil = yil ?? bugun.Year;
+            var seciliAy = ay ?? bugun.Month;
+
+            var satirlar = await AylikRaporVerisiGetir(seciliYil, seciliAy);
+
+            ViewBag.Yil = seciliYil;
+            ViewBag.Ay = seciliAy;
+            var yillar = await _db.Dosyalar.Select(d => d.KayitTarihi.Year)
+                .Union(_db.Satislar.Select(s => s.SatisTarihi.Year))
+                .Union(new[] { bugun.Year })
+                .Distinct().OrderByDescending(y => y).ToListAsync();
+            ViewBag.Yillar = yillar;
+
+            return View(satirlar);
+        }
+
+        public async Task<IActionResult> AylikExcelIndir(int yil, int ay)
+        {
+            var satirlar = await AylikRaporVerisiGetir(yil, ay);
+            var ayAdi = new System.Globalization.CultureInfo("tr-TR").DateTimeFormat.GetMonthName(ay).ToUpper(new System.Globalization.CultureInfo("tr-TR"));
+
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Aylık İstatistik");
+
+            ws.Range(1, 1, 1, 18).Merge().Value = $"{yil}/{ayAdi} AYI SATIŞ İSTATİSTİĞİ";
+            ws.Cell(1, 1).Style.Font.Bold = true;
+            ws.Cell(1, 1).Style.Font.FontSize = 14;
+            ws.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            (string Baslik, int Sutun)[] gruplar =
+            {
+                ("DEVİR PAZARLIK", 2), ("BU DÖNEM GELEN", 2), ("BU DÖNEM İPTAL", 2),
+                ("SATIŞA SUNULAN", 2), ("İHALELİ SATIŞLAR", 2), ("PAZARLIK SONUCU YAPILAN SATIŞ", 2),
+                ("BU DÖNEM TOPLAM SATIŞLAR", 3), ("PAZARLIĞA KALAN", 2)
+            };
+            ws.Cell(2, 1).Value = "VERGİ DAİRESİ";
+            ws.Range(2, 1, 3, 1).Merge();
+            var sutun = 2;
+            foreach (var (baslik, adet) in gruplar)
+            {
+                ws.Range(2, sutun, 2, sutun + adet - 1).Merge().Value = baslik;
+                if (adet == 3)
+                {
+                    ws.Cell(3, sutun).Value = "SATIŞ BEDELİ";
+                    ws.Cell(3, sutun + 1).Value = "KDV";
+                    ws.Cell(3, sutun + 2).Value = "D.V";
+                }
+                else
+                {
+                    ws.Cell(3, sutun).Value = "ADET";
+                    ws.Cell(3, sutun + 1).Value = "MUH.BEDEL";
+                }
+                sutun += adet;
+            }
+            var basliklarAlani = ws.Range(2, 1, 3, 18);
+            basliklarAlani.Style.Font.Bold = true;
+            basliklarAlani.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            basliklarAlani.Style.Alignment.WrapText = true;
+            basliklarAlani.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            basliklarAlani.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+            var satirNo = 4;
+            void SatirYaz(AylikDonemSatiri s, bool kalin)
+            {
+                ws.Cell(satirNo, 1).Value = s.VergiDairesiAdi;
+                ws.Cell(satirNo, 2).Value = s.DevirPazarlikAdet;
+                ws.Cell(satirNo, 3).Value = s.DevirPazarlikMuhBedel;
+                ws.Cell(satirNo, 4).Value = s.BuDonemGelenAdet;
+                ws.Cell(satirNo, 5).Value = s.BuDonemGelenMuhBedel;
+                ws.Cell(satirNo, 6).Value = s.BuDonemIptalAdet;
+                ws.Cell(satirNo, 7).Value = s.BuDonemIptalMuhBedel;
+                ws.Cell(satirNo, 8).Value = s.SatisaSunulanAdet;
+                ws.Cell(satirNo, 9).Value = s.SatisaSunulanMuhBedel;
+                ws.Cell(satirNo, 10).Value = s.IhaleliSatisAdet;
+                ws.Cell(satirNo, 11).Value = s.IhaleliSatisMuhBedel;
+                ws.Cell(satirNo, 12).Value = s.PazarlikSonucuSatisAdet;
+                ws.Cell(satirNo, 13).Value = s.PazarlikSonucuSatisMuhBedel;
+                ws.Cell(satirNo, 14).Value = s.ToplamSatisBedeli;
+                ws.Cell(satirNo, 15).Value = s.ToplamKdv;
+                ws.Cell(satirNo, 16).Value = s.ToplamDv;
+                ws.Cell(satirNo, 17).Value = s.PazarligaKalanAdet;
+                ws.Cell(satirNo, 18).Value = s.PazarligaKalanMuhBedel;
+                for (int c = 2; c <= 18; c++)
+                    if (c != 2 && c != 4 && c != 6 && c != 8 && c != 10 && c != 12 && c != 17)
+                        ws.Cell(satirNo, c).Style.NumberFormat.Format = "#,##0.00";
+                var satirAlani = ws.Range(satirNo, 1, satirNo, 18);
+                satirAlani.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                satirAlani.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                if (kalin) satirAlani.Style.Font.Bold = true;
+                satirNo++;
+            }
+
+            foreach (var s in satirlar) SatirYaz(s, false);
+
+            var toplam = new AylikDonemSatiri
+            {
+                VergiDairesiAdi = "TOPLAM",
+                DevirPazarlikAdet = satirlar.Sum(s => s.DevirPazarlikAdet),
+                DevirPazarlikMuhBedel = satirlar.Sum(s => s.DevirPazarlikMuhBedel),
+                BuDonemGelenAdet = satirlar.Sum(s => s.BuDonemGelenAdet),
+                BuDonemGelenMuhBedel = satirlar.Sum(s => s.BuDonemGelenMuhBedel),
+                BuDonemIptalAdet = satirlar.Sum(s => s.BuDonemIptalAdet),
+                BuDonemIptalMuhBedel = satirlar.Sum(s => s.BuDonemIptalMuhBedel),
+                SatisaSunulanAdet = satirlar.Sum(s => s.SatisaSunulanAdet),
+                SatisaSunulanMuhBedel = satirlar.Sum(s => s.SatisaSunulanMuhBedel),
+                IhaleliSatisAdet = satirlar.Sum(s => s.IhaleliSatisAdet),
+                IhaleliSatisMuhBedel = satirlar.Sum(s => s.IhaleliSatisMuhBedel),
+                PazarlikSonucuSatisAdet = satirlar.Sum(s => s.PazarlikSonucuSatisAdet),
+                PazarlikSonucuSatisMuhBedel = satirlar.Sum(s => s.PazarlikSonucuSatisMuhBedel),
+                ToplamSatisBedeli = satirlar.Sum(s => s.ToplamSatisBedeli),
+                ToplamKdv = satirlar.Sum(s => s.ToplamKdv),
+                ToplamDv = satirlar.Sum(s => s.ToplamDv),
+                PazarligaKalanAdet = satirlar.Sum(s => s.PazarligaKalanAdet),
+                PazarligaKalanMuhBedel = satirlar.Sum(s => s.PazarligaKalanMuhBedel)
+            };
+            SatirYaz(toplam, true);
+
+            ws.Columns().AdjustToContents();
+            ws.SheetView.FreezeRows(3);
+
+            using var stream = new MemoryStream();
+            wb.SaveAs(stream);
+            stream.Position = 0;
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"AylikIstatistik_{yil}_{ay:00}.xlsx");
+        }
     }
 }

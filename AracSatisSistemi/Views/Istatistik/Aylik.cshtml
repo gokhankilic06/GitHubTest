@@ -1,0 +1,170 @@
+@model List<AracSatisSistemi.Controllers.IstatistikController.AylikDonemSatiri>
+@{
+    ViewData["Title"] = "Aylık Vergi Dairesi İstatistiği";
+    var trTR = new System.Globalization.CultureInfo("tr-TR");
+    int yil = (int)ViewBag.Yil;
+    int ay = (int)ViewBag.Ay;
+    var yillar = (List<int>)ViewBag.Yillar;
+    var ayAdi = trTR.DateTimeFormat.GetMonthName(ay).ToUpper(trTR);
+    string Adet(int a) => a == 0 ? "-" : a.ToString();
+    string Tutar(decimal d) => d == 0 ? "-" : d.ToString("N2", trTR);
+
+    var toplam = new AracSatisSistemi.Controllers.IstatistikController.AylikDonemSatiri
+    {
+        VergiDairesiAdi = "TOPLAM",
+        DevirPazarlikAdet = Model.Sum(s => s.DevirPazarlikAdet),
+        DevirPazarlikMuhBedel = Model.Sum(s => s.DevirPazarlikMuhBedel),
+        BuDonemGelenAdet = Model.Sum(s => s.BuDonemGelenAdet),
+        BuDonemGelenMuhBedel = Model.Sum(s => s.BuDonemGelenMuhBedel),
+        BuDonemIptalAdet = Model.Sum(s => s.BuDonemIptalAdet),
+        BuDonemIptalMuhBedel = Model.Sum(s => s.BuDonemIptalMuhBedel),
+        SatisaSunulanAdet = Model.Sum(s => s.SatisaSunulanAdet),
+        SatisaSunulanMuhBedel = Model.Sum(s => s.SatisaSunulanMuhBedel),
+        IhaleliSatisAdet = Model.Sum(s => s.IhaleliSatisAdet),
+        IhaleliSatisMuhBedel = Model.Sum(s => s.IhaleliSatisMuhBedel),
+        PazarlikSonucuSatisAdet = Model.Sum(s => s.PazarlikSonucuSatisAdet),
+        PazarlikSonucuSatisMuhBedel = Model.Sum(s => s.PazarlikSonucuSatisMuhBedel),
+        ToplamSatisBedeli = Model.Sum(s => s.ToplamSatisBedeli),
+        ToplamKdv = Model.Sum(s => s.ToplamKdv),
+        ToplamDv = Model.Sum(s => s.ToplamDv),
+        PazarligaKalanAdet = Model.Sum(s => s.PazarligaKalanAdet),
+        PazarligaKalanMuhBedel = Model.Sum(s => s.PazarligaKalanMuhBedel)
+    };
+}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
+    <h3>Aylık Vergi Dairesi İstatistiği</h3>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-dark" asp-action="Index"><i class="bi bi-arrow-left"></i> Geri</a>
+        <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
+        <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
+        <a class="btn btn-outline-success" asp-action="AylikExcelIndir" asp-route-yil="@yil" asp-route-ay="@ay"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
+    </div>
+</div>
+
+<div class="card p-3 mb-3 no-print">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label">Yıl</label>
+            <select class="form-select" name="yil">
+                @foreach (var y in yillar)
+                {
+                    <option value="@y" selected="@(y == yil)">@y</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Ay</label>
+            <select class="form-select" name="ay">
+                @for (int a = 1; a <= 12; a++)
+                {
+                    <option value="@a" selected="@(a == ay)">@trTR.DateTimeFormat.GetMonthName(a)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Göster</button>
+        </div>
+    </form>
+</div>
+
+<div id="yazdirAlani" class="yatay-sayfa">
+    <div class="text-center mb-3 pb-2 border-bottom">
+        <h4 class="mb-0 fw-bold">ANKARA DEFTERDARLIĞI</h4>
+        <h5 class="fw-bold mb-0">@yil/@ayAdi AYI SATIŞ İSTATİSTİĞİ</h5>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle aylik-istatistik-tablo">
+            <thead class="table-light text-center">
+                <tr>
+                    <th rowspan="2" class="align-middle">VERGİ DAİRESİ</th>
+                    <th colspan="2">DEVİR PAZARLIK</th>
+                    <th colspan="2">BU DÖNEM GELEN</th>
+                    <th colspan="2">BU DÖNEM İPTAL</th>
+                    <th colspan="2">SATIŞA SUNULAN</th>
+                    <th colspan="2">İHALELİ SATIŞLAR</th>
+                    <th colspan="2">PAZARLIK SONUCU YAPILAN SATIŞ</th>
+                    <th colspan="3">BU DÖNEM TOPLAM SATIŞLAR</th>
+                    <th colspan="2">PAZARLIĞA KALAN</th>
+                </tr>
+                <tr>
+                    <th>ADET</th><th>MUH.BEDEL</th>
+                    <th>ADET</th><th>MUH.BEDEL</th>
+                    <th>ADET</th><th>MUH.BEDEL</th>
+                    <th>ADET</th><th>MUH.BEDEL</th>
+                    <th>ADET</th><th>MUH.BEDEL</th>
+                    <th>ADET</th><th>MUH.BEDEL</th>
+                    <th>SATIŞ BEDELİ</th><th>KDV</th><th>D.V</th>
+                    <th>ADET</th><th>MUH.BEDEL</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    <tr>
+                        <td class="text-start">@s.VergiDairesiAdi</td>
+                        <td>@Adet(s.DevirPazarlikAdet)</td><td class="text-end">@Tutar(s.DevirPazarlikMuhBedel)</td>
+                        <td>@Adet(s.BuDonemGelenAdet)</td><td class="text-end">@Tutar(s.BuDonemGelenMuhBedel)</td>
+                        <td>@Adet(s.BuDonemIptalAdet)</td><td class="text-end">@Tutar(s.BuDonemIptalMuhBedel)</td>
+                        <td>@Adet(s.SatisaSunulanAdet)</td><td class="text-end">@Tutar(s.SatisaSunulanMuhBedel)</td>
+                        <td>@Adet(s.IhaleliSatisAdet)</td><td class="text-end">@Tutar(s.IhaleliSatisMuhBedel)</td>
+                        <td>@Adet(s.PazarlikSonucuSatisAdet)</td><td class="text-end">@Tutar(s.PazarlikSonucuSatisMuhBedel)</td>
+                        <td class="text-end">@Tutar(s.ToplamSatisBedeli)</td><td class="text-end">@Tutar(s.ToplamKdv)</td><td class="text-end">@Tutar(s.ToplamDv)</td>
+                        <td>@Adet(s.PazarligaKalanAdet)</td><td class="text-end">@Tutar(s.PazarligaKalanMuhBedel)</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold table-light">
+                    <td class="text-start">TOPLAM</td>
+                    <td>@Adet(toplam.DevirPazarlikAdet)</td><td class="text-end">@Tutar(toplam.DevirPazarlikMuhBedel)</td>
+                    <td>@Adet(toplam.BuDonemGelenAdet)</td><td class="text-end">@Tutar(toplam.BuDonemGelenMuhBedel)</td>
+                    <td>@Adet(toplam.BuDonemIptalAdet)</td><td class="text-end">@Tutar(toplam.BuDonemIptalMuhBedel)</td>
+                    <td>@Adet(toplam.SatisaSunulanAdet)</td><td class="text-end">@Tutar(toplam.SatisaSunulanMuhBedel)</td>
+                    <td>@Adet(toplam.IhaleliSatisAdet)</td><td class="text-end">@Tutar(toplam.IhaleliSatisMuhBedel)</td>
+                    <td>@Adet(toplam.PazarlikSonucuSatisAdet)</td><td class="text-end">@Tutar(toplam.PazarlikSonucuSatisMuhBedel)</td>
+                    <td class="text-end">@Tutar(toplam.ToplamSatisBedeli)</td><td class="text-end">@Tutar(toplam.ToplamKdv)</td><td class="text-end">@Tutar(toplam.ToplamDv)</td>
+                    <td>@Adet(toplam.PazarligaKalanAdet)</td><td class="text-end">@Tutar(toplam.PazarligaKalanMuhBedel)</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<style>
+    /* Bu liste çok sütunlu geniş bir tablo olduğundan dikey değil yatay (A4 enine) kalır;
+       bkz. Views/Satis/Liste.cshtml'deki aynı adı taşıyan stil. */
+    .yatay-sayfa {
+        background: #fff;
+        padding: 28px 34px;
+        border: 1px solid #dee2e6;
+    }
+    @@media print {
+        .yatay-sayfa { border: none; padding: 0; }
+    }
+    .aylik-istatistik-tablo { font-size: 0.72rem; }
+    .aylik-istatistik-tablo th { vertical-align: middle; font-weight: 700; }
+    .aylik-istatistik-tablo td, .aylik-istatistik-tablo th { padding: .3rem .35rem; text-align: center; white-space: nowrap; }
+</style>
+
+@section Scripts {
+    <script>
+        function _pdfUret(devamEt) {
+            const alan = document.getElementById('yazdirAlani');
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('l', 'mm', 'a4');
+            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 8 }).then(devamEt);
+        }
+
+        function pdfOlarakKaydet() {
+            _pdfUret(pdf => pdf.save('AylikIstatistik_@(yil)_@(ay.ToString("00")).pdf'));
+        }
+
+        function yazdirTemiz() {
+            _pdfUret(pdf => {
+                pdf.autoPrint();
+                window.open(pdf.output('bloburl'), '_blank');
+            });
+        }
+    </script>
+}
