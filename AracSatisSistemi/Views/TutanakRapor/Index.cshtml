@@ -346,7 +346,7 @@ else
                             <td class="text-end">@ParaFormat(s.Teminat)</td>
                             <td class="text-center">@(s.SatisTarihi?.ToString("dd.MM.yyyy") ?? "-")</td>
                             <td>@(s.HenuzSonucGirilmedi ? "Bekliyor" : s.SonucGorunen)</td>
-                            <td class="text-end">@(s.SatisBedeli.HasValue && s.MuhammenBedel > 0 ? ParaFormat(s.SatisBedeli.Value) + " (%" + Math.Round(s.SatisBedeli.Value / s.MuhammenBedel * 100, 0) + ")" : "-")</td>
+                            <td class="text-end">@(s.SatisBedeli.HasValue && s.MuhammenBedel > 0 ? ParaFormat(s.SatisBedeli.Value) + " (%" + Math.Round(s.SatisBedeli.Value / s.MuhammenBedel * 100, 0) + ")" : (s.PazarligaGidiyor ? "Pazarlık" : "-"))</td>
                         </tr>
                         sira++;
                     }
