@@ -7,43 +7,61 @@ using DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AracSatisSistemi.Services
 {
-    // Yazışma ekranındaki iki belge üretim butonu için Word (.docx) çıktısı oluşturur:
-    // 1) "İç Yazışma" butonu, 2) "Üst Yazı" butonu. İkisi de başlık/hitap bloğu ve "İlgi"
-    // satırı olmadan, yalnızca açılış cümlesi + gövde metninden oluşur.
+    // Bir paragrafın içindeki normal/kalın/altı çizili bir metin parçası.
+    public readonly record struct BelgeParcasi(string Metin, bool Kalin = false, bool AltiCizili = false);
+
+    // Bir paragrafın tamamı: metin parçaları + idarenin standart yazı biçimindeki ilk satır
+    // girintisinin bu paragrafa uygulanıp uygulanmayacağı (bkz. orijinal Word kodundaki
+    // "ilkSatirGirinti: 567" çağrıları - belgeden belgeye, hatta aynı belgede paragraftan
+    // paragrafa değişebiliyor, bu yüzden her paragrafta AYRI AYRI belirtiliyor).
+    public readonly record struct BelgeParagrafi(BelgeParcasi[] Parcalar, bool IlkSatirGirintili = false)
+    {
+        public static BelgeParagrafi Tek(string metin, bool ilkSatirGirintili = false) =>
+            new(new[] { new BelgeParcasi(metin) }, ilkSatirGirintili);
+    }
+
+    // Yazışma ekranındaki belge üretim butonları için Word (.docx) çıktısı oluşturur:
+    // 1) "İç Yazışma", 2) "Üst Yazı" (artık kullanılmıyor ama korunuyor), 3) KEYS Şablon 2
+    // (6183/86 Tarih Talep), 4) KEYS Şablon 3 (Alıcıya Terk/Fark Bildirimi). "İçerik"
+    // metotları (IcYazismaIcerik vb.) belgenin GERÇEK metnini üretir - hem Word çıktısı hem
+    // de Yazışma ekranındaki "PDF Olarak Kaydet" önizlemesi AYNI bu içerikten beslenir,
+    // böylece iki çıktı asla birbirinden farklılaşmaz (bkz. YazismaController,
+    // Views/Yazisma/Index.cshtml).
     public static class YazismaBelgeOlusturucu
     {
         private static readonly CultureInfo TrTR = new("tr-TR");
+        private static readonly BelgeParagrafi Bos = BelgeParagrafi.Tek(string.Empty);
+
+        public static List<BelgeParagrafi> IcYazismaIcerik(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari, DateTime tahsilTarihi)
+        {
+            var icerik = new List<BelgeParagrafi> { BelgeParagrafi.Tek(AcilisCumlesiDogrudan(dosya, satis, kdvTutari, dvTutari, toplamTutar), ilkSatirGirintili: true) };
+            icerik.AddRange(GovdeIcerik(dosya, satis, kdvTutari, dvTutari, otoparkTutari, tahsilTarihi));
+            return icerik;
+        }
 
         public static byte[] VergiDairesiYazisiOlustur(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari, DateTime tahsilTarihi)
-        {
             // Not: Belgede başlık (hitap/adres bloğu) ve "İlgi" satırı kasıtlı olarak yok -
             // yalnızca açılış cümlesi ve gövde metni kullanılır.
-            var acilisParagraflari = new List<Paragraph>
-            {
-                Par(AcilisCumlesiDogrudan(dosya, satis, kdvTutari, dvTutari, toplamTutar), ilkSatirGirinti: 567)
-            };
+            => BelgeOlustur(IcYazismaIcerik(dosya, satis, kdvTutari, dvTutari, toplamTutar, otoparkTutari, tahsilTarihi));
 
-            return BelgeOlustur(acilisParagraflari, GovdeParagraflari(dosya, satis, kdvTutari, dvTutari, otoparkTutari, tahsilTarihi));
+        public static List<BelgeParagrafi> UstYaziIcerik(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari, DateTime tahsilTarihi)
+        {
+            var icerik = new List<BelgeParagrafi> { BelgeParagrafi.Tek(AcilisCumlesiUstYazi(dosya, satis, kdvTutari, dvTutari, toplamTutar), ilkSatirGirintili: true) };
+            icerik.AddRange(GovdeIcerik(dosya, satis, kdvTutari, dvTutari, otoparkTutari, tahsilTarihi));
+            return icerik;
         }
 
         public static byte[] UstYaziOlustur(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal toplamTutar, decimal otoparkTutari, DateTime tahsilTarihi)
-        {
             // Not: Belgede başlık (T.C./Gelir İdaresi Başkanlığı/hitap bloğu), "Sayı"/"Konu"
             // ve "İlgi" satırları kasıtlı olarak yok - yalnızca açılış cümlesi ve gövde metni
             // kullanılır.
-            var acilisParagraflari = new List<Paragraph>
-            {
-                Par(AcilisCumlesiUstYazi(dosya, satis, kdvTutari, dvTutari, toplamTutar), ilkSatirGirinti: 567)
-            };
-
-            return BelgeOlustur(acilisParagraflari, GovdeParagraflari(dosya, satis, kdvTutari, dvTutari, otoparkTutari, tahsilTarihi));
-        }
+            => BelgeOlustur(UstYaziIcerik(dosya, satis, kdvTutari, dvTutari, toplamTutar, otoparkTutari, tahsilTarihi));
 
         // KEYS Şablon 2: 6183/86 Tek Satış Tarih Talep Yazısı. 1. ve/veya 2. Satış'ta (ya da
         // Pazarlık'ta) kazanılıp tamamlanmayan veya hiç alıcı çıkmayan bir ihale sonrası, araç
         // için vergi dairesinden 6183 sayılı Kanun Md. 86 uyarınca yeni bir (tek) satış tarihi
         // talep edilirken kullanılır (bkz. Dosya.Madde6183_86TalepIcinIlgiliSatis).
-        public static byte[] Madde6183TekSatisTarihTalepYazisiOlustur(Dosya dosya, Satis ilgiliSatis, IReadOnlyList<DateTime> yillikIhaleTarihleri)
+        public static List<BelgeParagrafi> Madde6183TekSatisTarihTalepIcerik(Dosya dosya, Satis ilgiliSatis, IReadOnlyList<DateTime> yillikIhaleTarihleri)
         {
             var (borcluNo, borcluNoTuru) = BorcluNo(dosya);
             var onceki = ilgiliSatis.SatisTarihi.ToString("dd.MM.yyyy", TrTR);
@@ -59,28 +77,30 @@ namespace AracSatisSistemi.Services
                 ? $"Bilgi için yıllık ihale takviminde tanımlı yaklaşan tarihler: {string.Join(", ", yillikIhaleTarihleri.Select(t => t.ToString("dd.MM.yyyy", TrTR)))}. Bu tarihlerden biri uygun görülebileceği gibi, dairenizce uygun görülecek başka bir tarih de belirlenebilir."
                 : "Dairenizce uygun görülecek bir tarih ve saatin Müdürlüğümüze bildirilmesi";
 
-            var govde = new List<Paragraph>
+            return new List<BelgeParagrafi>
             {
-                Bos(),
-                Par($"Söz konusu aracın 6183/86 Tek Satış'ının yapılabilmesi için {takvimCumlesi} gerekmektedir.", ilkSatirGirinti: 567),
-                Bos(),
-                Par("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirinti: 567)
+                BelgeParagrafi.Tek(acilis, ilkSatirGirintili: true),
+                Bos,
+                BelgeParagrafi.Tek($"Söz konusu aracın 6183/86 Tek Satış'ının yapılabilmesi için {takvimCumlesi} gerekmektedir.", ilkSatirGirintili: true),
+                Bos,
+                BelgeParagrafi.Tek("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirintili: true)
             };
-
-            return BelgeOlustur(new List<Paragraph> { Par(acilis, ilkSatirGirinti: 567) }, govde);
         }
+
+        public static byte[] Madde6183TekSatisTarihTalepYazisiOlustur(Dosya dosya, Satis ilgiliSatis, IReadOnlyList<DateTime> yillikIhaleTarihleri)
+            => BelgeOlustur(Madde6183TekSatisTarihTalepIcerik(dosya, ilgiliSatis, yillikIhaleTarihleri));
 
         // KEYS Şablon 3: Alıcıya Terk ve İhale Farkı Bildirim Yazısı. "Alıcıya Terk" işlemi
         // kaydedildiğinde ve/veya iki ihale arası (negatif) fark oluştuğunda, ilgili vergi
         // dairesine durumun ve tahsil edilmesi gereken tutarların bildirilmesi için kullanılır.
-        public static byte[] AliciyaTerkVeFarkBildirimYazisiOlustur(Dosya dosya, IptalIade? iptalIade, (string KimdenTahsilEdilecek, decimal FarkTutari)? ihaleFarki)
+        public static List<BelgeParagrafi> AliciyaTerkVeFarkBildirimIcerik(Dosya dosya, IptalIade? iptalIade, (string KimdenTahsilEdilecek, decimal FarkTutari)? ihaleFarki)
         {
             var (borcluNo, borcluNoTuru) = BorcluNo(dosya);
-            var paragraflar = new List<Paragraph>();
+            var icerik = new List<BelgeParagrafi>();
 
             var acilis = $"Dairenizin {borcluNo} {borcluNoTuru} numarasında kayıtlı mükellefi {dosya.AdiSoyadiUnvani}'ya ait {dosya.Plaka} plakalı {dosya.ModelYili} model {dosya.AracMarkasi} marka araca ilişkin aşağıdaki hususların bilgilerinize arz olunur.";
-            paragraflar.Add(Par(acilis, ilkSatirGirinti: 567));
-            paragraflar.Add(Bos());
+            icerik.Add(BelgeParagrafi.Tek(acilis, ilkSatirGirintili: true));
+            icerik.Add(Bos);
 
             if (iptalIade != null && iptalIade.AliciyaTerkSecildi)
             {
@@ -88,20 +108,22 @@ namespace AracSatisSistemi.Services
                 var terkKimlik = iptalIade.TerkEdilenKimlikNo ?? "……………";
                 var terkTutari = (iptalIade.TerkTutari ?? 0m).ToString("N2", TrTR);
                 var terkTarihi = (iptalIade.TerkTarihi ?? DateTime.Today).ToString("dd.MM.yyyy", TrTR);
-                paragraflar.Add(Par($"- Söz konusu araç, {iptalIade.TerkEdilenSatisTuru ?? "ihale"}yi kazanıp süresinde işlemlerini tamamlamayan {terkKimlik} vergi/T.C. kimlik numaralı {terkAdi}'ya, 6183 sayılı Kanunun 86. maddesi uyarınca {terkTarihi} tarihinde {terkTutari} TL bedel üzerinden resen (cebren) terk edilmiştir.", ilkSatirGirinti: 567));
+                icerik.Add(BelgeParagrafi.Tek($"- Söz konusu araç, {iptalIade.TerkEdilenSatisTuru ?? "ihale"}yi kazanıp süresinde işlemlerini tamamlamayan {terkKimlik} vergi/T.C. kimlik numaralı {terkAdi}'ya, 6183 sayılı Kanunun 86. maddesi uyarınca {terkTarihi} tarihinde {terkTutari} TL bedel üzerinden resen (cebren) terk edilmiştir.", ilkSatirGirintili: true));
             }
 
             if (ihaleFarki.HasValue)
             {
                 var farkTutari = ihaleFarki.Value.FarkTutari.ToString("N2", TrTR);
-                paragraflar.Add(Par($"- İlk ihale bedeli ile sonraki ihalede oluşan (daha düşük) bedel arasındaki {farkTutari} TL tutarındaki fark, 6183 sayılı Kanunun 86. maddesi uyarınca {ihaleFarki.Value.KimdenTahsilEdilecek}'dan tahsil edilmek üzere bildirilmiştir.", ilkSatirGirinti: 567));
+                icerik.Add(BelgeParagrafi.Tek($"- İlk ihale bedeli ile sonraki ihalede oluşan (daha düşük) bedel arasındaki {farkTutari} TL tutarındaki fark, 6183 sayılı Kanunun 86. maddesi uyarınca {ihaleFarki.Value.KimdenTahsilEdilecek}'dan tahsil edilmek üzere bildirilmiştir.", ilkSatirGirintili: true));
             }
 
-            paragraflar.Add(Bos());
-            paragraflar.Add(Par("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirinti: 567));
-
-            return BelgeOlustur(new List<Paragraph>(), paragraflar);
+            icerik.Add(Bos);
+            icerik.Add(BelgeParagrafi.Tek("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirintili: true));
+            return icerik;
         }
+
+        public static byte[] AliciyaTerkVeFarkBildirimYazisiOlustur(Dosya dosya, IptalIade? iptalIade, (string KimdenTahsilEdilecek, decimal FarkTutari)? ihaleFarki)
+            => BelgeOlustur(AliciyaTerkVeFarkBildirimIcerik(dosya, iptalIade, ihaleFarki));
 
         private static (string borcluNo, string borcluNoTuru) BorcluNo(Dosya dosya)
         {
@@ -136,7 +158,7 @@ namespace AracSatisSistemi.Services
             return $"{dosya.VergiDairesiAdi}'nün {borcluNo} vergi kimlik numarasında kayıtlı {dosya.AdiSoyadiUnvani}'a ait {dosya.Plaka} plakalı {dosya.ModelYili} model {dosya.AracMarkasi} marka araç {satisTarihi} tarihinde {AliciBilgisi(satis)}'ya {satisBedeli.ToString("N2", TrTR)} TL + (%{dosya.KdvOrani.ToString("0.00", TrTR)}) {kdvTutari.ToString("N2", TrTR)} TL KDV + (%{DvOraniYuzde(dosya)}) {dvTutari.ToString("N2", TrTR)} TL Damga Vergisi olmak üzere toplam {toplamTutar.ToString("N2", TrTR)} TL ({SayiYaziCevirici.TutarYaziyla(toplamTutar)}) bedelle satılmıştır.";
         }
 
-        private static List<Paragraph> GovdeParagraflari(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal otoparkTutari, DateTime tahsilTarihi)
+        private static List<BelgeParagrafi> GovdeIcerik(Dosya dosya, Satis? satis, decimal kdvTutari, decimal dvTutari, decimal otoparkTutari, DateTime tahsilTarihi)
         {
             var satisBedeli = satis?.SatisBedeli ?? 0m;
             var teminat = dosya.Teminat;
@@ -145,63 +167,64 @@ namespace AracSatisSistemi.Services
 
             // "söz konusu araç için teminat olarak yatırılan ... tutarın mahsubundan sonra
             // kalan tutar" tüm öbeği (teminat mahsubu cümlesi) ve son tahsil tarihi idarenin
-            // standart yazı örneğinde kalın yazılıyor - bkz. ParKarisik.
+            // standart yazı örneğinde kalın yazılıyor; bu paragraf (açılış cümlesi gibi) ilk
+            // satır girintili - ama sonraki madde paragrafları ve kapanış cümlesi DEĞİL.
             var tahsilTarihiMetni = tahsilTarihi.ToString("dd.MM.yyyy", TrTR);
-            Paragraph teminatParagrafi = teminat > 0
-                ? ParKarisik(new (string, bool)[]
+            BelgeParcasi[] teminatParcalari = teminat > 0
+                ? new[]
                 {
-                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL'den ", false),
-                    ($"söz konusu araç için teminat olarak yatırılan {teminat.ToString("N2", TrTR)} TL tutarın mahsubundan sonra kalan tutar", true),
-                    ($" {kalanSonTutar.ToString("N2", TrTR)} TL ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ve {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
-                    (tahsilTarihiMetni, true),
-                    (" tarihi mesai bitimine kadar tahsil edilerek;", false)
-                }, ilkSatirGirinti: 567)
-                : ParKarisik(new (string, bool)[]
+                    new BelgeParcasi($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL'den "),
+                    new BelgeParcasi($"söz konusu araç için teminat olarak yatırılan {teminat.ToString("N2", TrTR)} TL tutarın mahsubundan sonra kalan tutar", Kalin: true),
+                    new BelgeParcasi($" {kalanSonTutar.ToString("N2", TrTR)} TL ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ve {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin "),
+                    new BelgeParcasi(tahsilTarihiMetni, Kalin: true),
+                    new BelgeParcasi(" tarihi mesai bitimine kadar tahsil edilerek;")
+                }
+                : new[]
                 {
-                    ($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ve {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin ", false),
-                    (tahsilTarihiMetni, true),
-                    (" tarihi mesai bitimine kadar tahsil edilerek;", false)
-                }, ilkSatirGirinti: 567);
+                    new BelgeParcasi($"Araç satış bedeli olan {satisBedeli.ToString("N2", TrTR)} TL tutar ile birlikte {kdvTutari.ToString("N2", TrTR)} TL KDV ve {dvTutari.ToString("N2", TrTR)} TL Damga Vergisinin "),
+                    new BelgeParcasi(tahsilTarihiMetni, Kalin: true),
+                    new BelgeParcasi(" tarihi mesai bitimine kadar tahsil edilerek;")
+                };
 
-            return new List<Paragraph>
+            return new List<BelgeParagrafi>
             {
-                Bos(),
-                teminatParagrafi,
-                Bos(),
-                ParKarisik(new (string, bool)[]
+                Bos,
+                new BelgeParagrafi(teminatParcalari, IlkSatirGirintili: true),
+                Bos,
+                new BelgeParagrafi(new[]
                 {
-                    ($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması", true),
-                    (",", false)
+                    new BelgeParcasi($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması", Kalin: true),
+                    new BelgeParcasi(",")
                 }),
-                ParKarisik(new (string, bool)[]
+                new BelgeParagrafi(new[]
                 {
-                    ("- Aracın motorlu taşıtlar vergisi borçlarının mahsubunun yapılmasına müteakip", true),
-                    (",", false)
+                    new BelgeParcasi("- Aracın motorlu taşıtlar vergisi borçlarının mahsubunun yapılmasına müteakip", Kalin: true),
+                    new BelgeParcasi(",")
                 }),
-                ParKarisik(new (string, bool, bool)[]
+                new BelgeParagrafi(new[]
                 {
-                    ("- Aracın alıcısı adına tescili için ", false, false),
-                    ("ilgili noterliğe", true, true),
-                    (" gerekli yazışmaların yapılması,", false, false)
+                    new BelgeParcasi("- Aracın alıcısı adına tescili için "),
+                    new BelgeParcasi("ilgili noterliğe", Kalin: true, AltiCizili: true),
+                    new BelgeParcasi(" gerekli yazışmaların yapılması,")
                 }),
-                ParKarisik(new (string, bool, bool)[]
+                new BelgeParagrafi(new[]
                 {
-                    ("- Aracın bulunduğu otoparktan çıkarılması için ", false, false),
-                    ("ilgili otoparka", true, true),
-                    (" yazı yazılması,", false, false)
+                    new BelgeParcasi("- Aracın bulunduğu otoparktan çıkarılması için "),
+                    new BelgeParcasi("ilgili otoparka", Kalin: true, AltiCizili: true),
+                    new BelgeParcasi(" yazı yazılması,")
                 }),
-                ParKarisik(new (string, bool)[]
+                new BelgeParagrafi(new[]
                 {
-                    ("- Aracın otoparkta kaldığı süre ile ilgili olarak ", false),
-                    ("TÜVTÜRK", true),
-                    ("'e gerekli yazışmaların yapılması ve yazıların birer suretinin alıcıya verilmesi gerekmektedir.", false)
+                    new BelgeParcasi("- Aracın otoparkta kaldığı süre ile ilgili olarak "),
+                    new BelgeParcasi("TÜVTÜRK", Kalin: true),
+                    new BelgeParcasi("'e gerekli yazışmaların yapılması ve yazıların birer suretinin alıcıya verilmesi gerekmektedir.")
                 }),
-                Bos(),
-                Par("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.", ilkSatirGirinti: 567)
+                Bos,
+                BelgeParagrafi.Tek("Gereğinin yapılarak sonucundan Müdürlüğümüze bilgi verilmesini arz ederim.")
             };
         }
 
-        private static byte[] BelgeOlustur(List<Paragraph> acilisParagraflari, List<Paragraph> govdeParagraflari)
+        private static byte[] BelgeOlustur(List<BelgeParagrafi> icerik)
         {
             using var ms = new MemoryStream();
             using (var belge = WordprocessingDocument.Create(ms, WordprocessingDocumentType.Document))
@@ -210,8 +233,10 @@ namespace AracSatisSistemi.Services
                 anaBolum.Document = new Document();
                 var govde = anaBolum.Document.AppendChild(new Body());
 
-                foreach (var p in acilisParagraflari) govde.AppendChild(p);
-                foreach (var p in govdeParagraflari) govde.AppendChild(p);
+                foreach (var paragraf in icerik)
+                {
+                    govde.AppendChild(ParagrafOlustur(paragraf.Parcalar, ilkSatirGirinti: paragraf.IlkSatirGirintili ? 567 : (int?)null));
+                }
 
                 govde.AppendChild(new SectionProperties(
                     new PageSize { Width = 11906, Height = 16838 },
@@ -222,21 +247,7 @@ namespace AracSatisSistemi.Services
             return ms.ToArray();
         }
 
-        private static Paragraph Bos() => Par(string.Empty);
-
-        private static Paragraph Par(string metin, JustificationValues? hiza = null, bool kalin = false, int? ilkSatirGirinti = null)
-            => ParKarisik(new[] { (metin, kalin) }, hiza, ilkSatirGirinti);
-
-        // Aynı paragraf içinde bazı kelimelerin (ör. "tutar", "ve") kalın, geri kalanının
-        // normal yazılması gerektiğinde kullanılır - vergi dairesine yazılan resmi yazılarda
-        // idarenin standart olarak kalın yazdığı yerleri birebir yansıtmak için (bkz.
-        // GovdeParagraflari teminat cümlesi).
-        private static Paragraph ParKarisik(IEnumerable<(string Metin, bool Kalin)> parcalar, JustificationValues? hiza = null, int? ilkSatirGirinti = null)
-            => ParKarisik(parcalar.Select(p => (p.Metin, p.Kalin, false)), hiza, ilkSatirGirinti);
-
-        // Bazı kelimelerin (ör. "ilgili noterliğe", "ilgili otoparka") kalın VE altı çizili
-        // olması gerektiğinde kullanılır - bkz. GovdeParagraflari bülten listesi.
-        private static Paragraph ParKarisik(IEnumerable<(string Metin, bool Kalin, bool AltiCizili)> parcalar, JustificationValues? hiza = null, int? ilkSatirGirinti = null)
+        private static Paragraph ParagrafOlustur(BelgeParcasi[] parcalar, JustificationValues? hiza = null, int? ilkSatirGirinti = null)
         {
             var pPr = new ParagraphProperties(
                 new Justification { Val = hiza ?? JustificationValues.Both },
@@ -247,12 +258,12 @@ namespace AracSatisSistemi.Services
             }
 
             var paragraf = new Paragraph(pPr);
-            foreach (var (metin, kalin, altiCizili) in parcalar)
+            foreach (var parca in parcalar)
             {
                 var rPr = new RunProperties(new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman" }, new FontSize { Val = "24" });
-                if (kalin) rPr.Append(new Bold());
-                if (altiCizili) rPr.Append(new Underline { Val = UnderlineValues.Single });
-                paragraf.Append(new Run(rPr, new Text(metin) { Space = SpaceProcessingModeValues.Preserve }));
+                if (parca.Kalin) rPr.Append(new Bold());
+                if (parca.AltiCizili) rPr.Append(new Underline { Val = UnderlineValues.Single });
+                paragraf.Append(new Run(rPr, new Text(parca.Metin) { Space = SpaceProcessingModeValues.Preserve }));
             }
             return paragraf;
         }

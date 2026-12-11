@@ -1,3 +1,4 @@
+@using AracSatisSistemi.Services
 @{
     ViewData["Title"] = "Yazışma";
     var tumDosyaNolar = (List<string>)ViewBag.TumDosyaNolar;
@@ -7,6 +8,49 @@
     var trTR = new System.Globalization.CultureInfo("tr-TR");
     var dosyaNoTemiz = dosya?.DosyaNo.Replace("/", "_") ?? "Yazisma";
     string Para(object? deger) => deger is decimal d ? d.ToString("N2", trTR) + " TL" : "-";
+
+    // Her belge önizlemesini (İç Yazışma, 6183/86 Tarih Talep, Alıcıya Terk/Fark Bildirimi)
+    // ekranda GÖRÜNMEDEN - ".docx" ile birebir aynı metni içeren, yalnızca "PDF" butonuna
+    // basılınca html2canvas ile yakalanacak gizli bir A4 alan olarak - oluşturan ortak
+    // yardımcı. Word çıktısıyla aynı kaynaktan (YazismaBelgeOlusturucu) beslendiği için
+    // ikisi arasında metin farkı oluşmaz.
+    void BelgeAlani(string id, List<BelgeParagrafi> icerik)
+    {
+        <div id="@id" style="position:absolute; left:-9999px; top:0; width:794px; padding:95px 76px; background:#fff; font-family:'Times New Roman', Times, serif; font-size:14px; line-height:1.4;">
+            @foreach (var p in icerik)
+            {
+                var bos = p.Parcalar.Length == 1 && string.IsNullOrEmpty(p.Parcalar[0].Metin);
+                if (bos)
+                {
+                    <p style="margin:0 0 10px 0;">&nbsp;</p>
+                }
+                else
+                {
+                    <p style="margin:0 0 10px 0; text-align:justify; text-indent:@(p.IlkSatirGirintili ? "1cm" : "0");">
+                        @foreach (var parca in p.Parcalar)
+                        {
+                            if (parca.Kalin && parca.AltiCizili)
+                            {
+                                <strong><u>@parca.Metin</u></strong>
+                            }
+                            else if (parca.Kalin)
+                            {
+                                <strong>@parca.Metin</strong>
+                            }
+                            else if (parca.AltiCizili)
+                            {
+                                <u>@parca.Metin</u>
+                            }
+                            else
+                            {
+                                @parca.Metin
+                            }
+                        }
+                    </p>
+                }
+            }
+        </div>
+    }
 }
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
     <h3>Yazışma</h3>
@@ -56,21 +100,34 @@
         <a class="btn btn-outline-dark" asp-action="VergiDairesiYazisiIndir" asp-route-dosyaNo="@dosya.DosyaNo">
             <i class="bi bi-envelope"></i> İç Yazışma
         </a>
+        <button type="button" class="btn btn-outline-dark" title="İç Yazışma belgesinin PDF'ini indir" onclick="pdfIcYazismaKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
         @if ((bool)ViewBag.Madde6183TalepUygunMu)
         {
             <a class="btn btn-outline-warning" asp-action="Madde6183TarihTalepIndir" asp-route-dosyaNo="@dosya.DosyaNo" title="Dosya 6183/86 Bekliyor aşamasında olduğundan görünür">
                 <i class="bi bi-calendar-event"></i> 6183/86 Tarih Talep Yazısı
             </a>
+            <button type="button" class="btn btn-outline-warning" title="6183/86 Tarih Talep Yazısı'nın PDF'ini indir" onclick="pdfMadde6183Kaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
         }
         @if ((bool)ViewBag.AliciyaTerkVeyaFarkVarMi)
         {
             <a class="btn btn-outline-danger" asp-action="AliciyaTerkFarkBildirimIndir" asp-route-dosyaNo="@dosya.DosyaNo" title="Alıcıya Terk edilmiş veya İki İhale Arası Fark oluşmuş dosyalarda görünür">
                 <i class="bi bi-exclamation-octagon"></i> Alıcıya Terk/Fark Bildirimi
             </a>
+            <button type="button" class="btn btn-outline-danger" title="Alıcıya Terk/Fark Bildirimi'nin PDF'ini indir" onclick="pdfAliciyaTerkKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
         }
         <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
         <a class="btn btn-outline-danger ms-auto" asp-controller="Home" asp-action="Index"><i class="bi bi-x-circle"></i> Çıkış</a>
     </div>
+
+    BelgeAlani("belgeAlaniIcYazisma", (List<BelgeParagrafi>)ViewBag.IcYazismaIcerik);
+    if ((bool)ViewBag.Madde6183TalepUygunMu)
+    {
+        BelgeAlani("belgeAlaniMadde6183", (List<BelgeParagrafi>)ViewBag.Madde6183TalepIcerik);
+    }
+    if ((bool)ViewBag.AliciyaTerkVeyaFarkVarMi)
+    {
+        BelgeAlani("belgeAlaniAliciyaTerk", (List<BelgeParagrafi>)ViewBag.AliciyaTerkFarkIcerik);
+    }
 
     <div id="yazdirAlani">
         <div class="letterhead mb-3 pb-2 d-flex align-items-start">
@@ -156,6 +213,30 @@ else
 
         function pdfOlarakKaydet() {
             _pdfUret(pdf => pdf.save('Yazisma_@(dosyaNoTemiz).pdf'));
+        }
+
+        // İç Yazışma / 6183-86 Tarih Talep / Alıcıya Terk-Fark Bildirimi: bu üçü ".docx"
+        // belgesiyle AYNI metni içeren gizli alanları yakalayıp PDF olarak indirir (bkz.
+        // BelgeAlani yardımcı fonksiyonu) - "PDF Olarak Kaydet"ten farklı olarak sayfadaki
+        // Mali Özet formunu değil, gerçek yazışma belgesinin kendisini üretir.
+        function _belgePdfUret(alanId, dosyaAdi) {
+            const alan = document.getElementById(alanId);
+            if (!alan) return;
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            alanDanPdfOlustur(alan, pdf, { kenarBosluk: 0 }).then(pdf => pdf.save(dosyaAdi));
+        }
+
+        function pdfIcYazismaKaydet() {
+            _belgePdfUret('belgeAlaniIcYazisma', 'IcYazisma_@(dosyaNoTemiz).pdf');
+        }
+
+        function pdfMadde6183Kaydet() {
+            _belgePdfUret('belgeAlaniMadde6183', '6183-86_TarihTalebi_@(dosyaNoTemiz).pdf');
+        }
+
+        function pdfAliciyaTerkKaydet() {
+            _belgePdfUret('belgeAlaniAliciyaTerk', 'AliciyaTerkFarkBildirimi_@(dosyaNoTemiz).pdf');
         }
 
         // Yazışmalar ve Listeler ekranındaki "PDF" bağlantısından ?otomatikPdf=true ile
