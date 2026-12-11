@@ -53,8 +53,34 @@ namespace AracSatisSistemi.Controllers
 
             // KEYS Şablon 2/3 butonlarının gösterilip gösterilmeyeceği - bkz.
             // Madde6183TarihTalepIndir, AliciyaTerkFarkBildirimIndir.
-            ViewBag.Madde6183TalepUygunMu = veri.Dosya.Madde6183_86TalepIcinIlgiliSatis != null;
-            ViewBag.AliciyaTerkVeyaFarkVarMi = (veri.Dosya.IptalIade?.AliciyaTerkSecildi ?? false) || veri.Dosya.IkiIhaleArasiFark != null;
+            var ilgiliSatis = veri.Dosya.Madde6183_86TalepIcinIlgiliSatis;
+            var terkVarMi = veri.Dosya.IptalIade?.AliciyaTerkSecildi ?? false;
+            var ihaleFarki = veri.Dosya.IkiIhaleArasiFark;
+            ViewBag.Madde6183TalepUygunMu = ilgiliSatis != null;
+            ViewBag.AliciyaTerkVeyaFarkVarMi = terkVarMi || ihaleFarki != null;
+
+            // Her Word belgesinin "PDF Olarak Kaydet" ile ürettiği PDF'in TAM OLARAK aynı
+            // belgenin metnini içermesi için (bkz. YazismaBelgeOlusturucu), ekranda gizli
+            // birer önizleme alanı olarak bu içerikler burada hazırlanır.
+            ViewBag.IcYazismaIcerik = YazismaBelgeOlusturucu.IcYazismaIcerik(
+                veri.Dosya, veri.Satis, veri.KdvTutari, veri.DvTutari, veri.ToplamTutar, veri.OtoparkTutari, veri.TahsilTarihi);
+
+            if (ilgiliSatis != null)
+            {
+                var bugun = DateTime.Today;
+                var yillikIhaleTarihleri = await _db.SatisTarihleri
+                    .Where(t => t.Tarih >= bugun)
+                    .OrderBy(t => t.Tarih)
+                    .Select(t => t.Tarih)
+                    .Take(5)
+                    .ToListAsync();
+                ViewBag.Madde6183TalepIcerik = YazismaBelgeOlusturucu.Madde6183TekSatisTarihTalepIcerik(veri.Dosya, ilgiliSatis, yillikIhaleTarihleri);
+            }
+
+            if (terkVarMi || ihaleFarki != null)
+            {
+                ViewBag.AliciyaTerkFarkIcerik = YazismaBelgeOlusturucu.AliciyaTerkVeFarkBildirimIcerik(veri.Dosya, veri.Dosya.IptalIade, ihaleFarki);
+            }
 
             return View();
         }
