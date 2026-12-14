@@ -36,7 +36,7 @@
                             <span class="badge @d.AsamaRozetSinifi">@d.AsamaGorunen</span>
                         </td>
                         <td class="d-flex gap-1">
-                            <form asp-action="Kapat" method="post" onsubmit="return confirm('@d.DosyaNo nolu dosyayı kapatmak istediğinizden emin misiniz?');">
+                            <form asp-action="Kapat" method="post" onsubmit="return confirm('@d.DosyaNo nolu dosyayı kapatmak istediğinizden emin misiniz?\n\nVergi Dairesi: @d.VergiDairesiAdi\nYazı Tarihi: @(d.VergiDairesiYaziTarihi?.ToString("dd.MM.yyyy") ?? "-")\nYazı Sayısı: @(d.VergiDairesiYaziSayisi ?? "-")');">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="dosyaId" value="@d.Id" />
                                 <button class="btn btn-sm btn-outline-danger"><i class="bi bi-lock"></i> Dosyayı Kapat</button>
