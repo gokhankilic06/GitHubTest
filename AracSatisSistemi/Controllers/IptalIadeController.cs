@@ -229,9 +229,10 @@ namespace AracSatisSistemi.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: /IptalIade/Kapat - Aktif bir dosyayı doğrudan (onay sonrası) kapatır.
+        // POST: /IptalIade/Kapat - Aktif bir dosyayı, vergi dairesinin satış işleminin
+        // tamamlandığına dair gönderdiği sonuç yazısının tarih/sayısı ile birlikte kapatır.
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Kapat(int dosyaId)
+        public async Task<IActionResult> Kapat(int dosyaId, DateTime? kapatmaVergiDairesiYaziTarihi, string? kapatmaVergiDairesiYaziSayisi)
         {
             var dosya = await _db.Dosyalar.Include(d => d.IptalIade).FirstOrDefaultAsync(d => d.Id == dosyaId);
             if (dosya == null) return NotFound();
@@ -245,6 +246,8 @@ namespace AracSatisSistemi.Controllers
             {
                 dosya.IptalIade.DosyaKapatildi = true;
             }
+            dosya.IptalIade.KapatmaVergiDairesiYaziTarihi = kapatmaVergiDairesiYaziTarihi;
+            dosya.IptalIade.KapatmaVergiDairesiYaziSayisi = kapatmaVergiDairesiYaziSayisi;
             dosya.Durum = DosyaDurumu.Kapandi;
 
             await _db.SaveChangesAsync();

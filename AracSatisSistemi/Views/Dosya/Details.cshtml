@@ -209,6 +209,15 @@
                 <td class="etiket">Satış İadesi</td><td>@(Model.IptalIade.SatisIadesiSecildi ? "Evet" : "Hayır")</td>
                 <td class="etiket">Dosya Kapatıldı</td><td>@(Model.IptalIade.DosyaKapatildi ? "Evet" : "Hayır")</td>
             </tr>
+            @if (Model.IptalIade.DosyaKapatildi && (Model.IptalIade.KapatmaVergiDairesiYaziTarihi != null || !string.IsNullOrEmpty(Model.IptalIade.KapatmaVergiDairesiYaziSayisi)))
+            {
+                <tr>
+                    <td class="etiket">VD Sonuç Yazısı Tarihi</td>
+                    <td>@(Model.IptalIade.KapatmaVergiDairesiYaziTarihi?.ToString("dd.MM.yyyy") ?? "-")</td>
+                    <td class="etiket">VD Sonuç Yazısı Sayısı</td>
+                    <td>@(Model.IptalIade.KapatmaVergiDairesiYaziSayisi ?? "-")</td>
+                </tr>
+            }
             @if (Model.IptalIade.SatisIptaliSecildi)
             {
                 <tr>
