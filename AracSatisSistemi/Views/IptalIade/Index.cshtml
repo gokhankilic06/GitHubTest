@@ -36,11 +36,9 @@
                             <span class="badge @d.AsamaRozetSinifi">@d.AsamaGorunen</span>
                         </td>
                         <td class="d-flex gap-1">
-                            <form asp-action="Kapat" method="post" onsubmit="return confirm('@d.DosyaNo nolu dosyayı kapatmak istediğinizden emin misiniz?\n\nVergi Dairesi: @d.VergiDairesiAdi\nYazı Tarihi: @(d.VergiDairesiYaziTarihi?.ToString("dd.MM.yyyy") ?? "-")\nYazı Sayısı: @(d.VergiDairesiYaziSayisi ?? "-")');">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="dosyaId" value="@d.Id" />
-                                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-lock"></i> Dosyayı Kapat</button>
-                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#kapatModal-@d.Id">
+                                <i class="bi bi-lock"></i> Dosyayı Kapat
+                            </button>
                             @if (terkBekliyor)
                             {
                                 <a class="btn btn-sm btn-danger" asp-action="AliciyaTerk" asp-route-dosyaId="@d.Id">
@@ -64,6 +62,48 @@
         </table>
     </div>
 </div>
+
+@foreach (var d in aktifDosyalar)
+{
+    <div class="modal fade" id="kapatModal-@d.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-action="Kapat" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="dosyaId" value="@d.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-lock"></i> @d.DosyaNo Nolu Dosyayı Kapat</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body">
+                        <table class="table table-sm table-borderless mb-3">
+                            <tr><td class="text-muted">Vergi Dairesi</td><td>@d.VergiDairesiAdi</td></tr>
+                            <tr><td class="text-muted">Plaka</td><td>@d.Plaka</td></tr>
+                            <tr><td class="text-muted">Yazı Tarihi</td><td>@(d.VergiDairesiYaziTarihi?.ToString("dd.MM.yyyy") ?? "-")</td></tr>
+                            <tr><td class="text-muted">Yazı Sayısı</td><td>@(d.VergiDairesiYaziSayisi ?? "-")</td></tr>
+                        </table>
+                        <hr />
+                        <p class="small text-muted mb-2">Vergi dairesinin satış işleminin tamamlandığına dair gönderdiği sonuç yazısının tarih ve sayısını giriniz:</p>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label">Vergi Dairesi Sonuç Yazısı Tarihi</label>
+                                <input type="date" class="form-control" name="kapatmaVergiDairesiYaziTarihi" required />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Vergi Dairesi Sonuç Yazısı Sayısı</label>
+                                <input type="text" class="form-control" name="kapatmaVergiDairesiYaziSayisi" required />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="submit" class="btn btn-danger"><i class="bi bi-lock"></i> Dosyayı Kapat</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
 
 <div class="card p-3">
     <div class="form-section-title">Satış İptali / İadesi</div>
