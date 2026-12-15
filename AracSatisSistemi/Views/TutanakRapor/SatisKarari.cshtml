@@ -30,11 +30,11 @@
         <div>GELİR İDARESİ BAŞKANLIĞI</div>
         <div>Ankara Defterdarlığı</div>
         <div>(Gelir Kanunları Tahsilat Grup Müdürlüğü)</div>
-        <div class="fw-bold mt-1">Araç Satış Kararı</div>
+        <div class="mt-1">Araç Satış Kararı</div>
     </div>
 
     <table class="tutanak-tablo">
-        <tr><td class="baslik" colspan="2">BORÇLU MÜKELLEF</td><td class="baslik text-end" colspan="2">Dosya No: <strong>@d.DosyaNo</strong></td></tr>
+        <tr><td class="baslik" colspan="2">BORÇLU MÜKELLEF</td><td class="baslik text-end" colspan="2">Dosya No: @d.DosyaNo</td></tr>
         <tr><td class="etiket">Adı Soyadı/Ünvanı</td><td colspan="3">@d.AdiSoyadiUnvani</td></tr>
         <tr><td class="etiket">Vergi Numarası</td><td>@d.VergiKimlikNumarasi</td><td class="etiket">TC Kimlik Numarası</td><td>@d.TCKimlikNumarasi</td></tr>
         <tr><td class="etiket">Vergi Dairesi Adı</td><td>@d.VergiDairesiAdi</td><td class="etiket">Alacaklı Vergi Dairesi</td><td>@d.AlacakliVergiDairesi</td></tr>
@@ -46,7 +46,7 @@
         <tr>
             <td class="etiket">Cinsi</td><td>@d.AracCinsi</td>
             <td class="etiket">Muhammen Bedeli</td><td>@d.MuhammenBedel.ToString("N2", trTR) TL</td>
-            <td class="etiket">Satış Bedeli</td><td class="fw-bold">@Model.SatisBedeli.ToString("N2", trTR) TL</td>
+            <td class="etiket">Satış Bedeli</td><td>@Model.SatisBedeli.ToString("N2", trTR) TL</td>
         </tr>
         <tr>
             <td class="etiket">Markası</td><td>@d.AracMarkasi</td>
@@ -61,7 +61,7 @@
         <tr>
             <td class="etiket">Model Yılı</td><td>@d.ModelYili</td>
             <td class="etiket">Anahtar</td><td>@(d.AnahtarVar ? "Var" : "Yok")</td>
-            <td class="etiket baslik">TOPLAM TUTAR</td><td class="baslik fw-bold">@Model.ToplamTutar.ToString("N2", trTR) TL</td>
+            <td class="etiket baslik">TOPLAM TUTAR</td><td class="baslik">@Model.ToplamTutar.ToString("N2", trTR) TL</td>
         </tr>
     </table>
 
@@ -101,7 +101,7 @@
     </p>
     <p class="tutanak-paragraf text-end mb-1">@satis.SatisTarihi.ToString("dd.MM.yyyy")</p>
 
-    <div class="text-center mt-1 mb-1 fw-bold">SATIŞ EKİBİ</div>
+    <div class="text-center mt-1 mb-1">SATIŞ EKİBİ</div>
     <div class="row text-center">
         <div class="col"><div class="imza-cizgi">@satis.AliciAdiSoyadi</div><span class="small text-muted">ALICI</span></div>
         <div class="col"><div class="imza-cizgi">@ViewBag.KomisyonUye1</div><span class="small text-muted">ÜYE</span></div>
@@ -120,8 +120,8 @@
     #kararAlani { padding: 10px 40px !important; }
     .tutanak-tablo { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
     .tutanak-tablo td { border: 1px solid #333; padding: 3px 8px; vertical-align: middle; line-height: 1.15; }
-    .tutanak-tablo td.etiket { font-weight: 600; background: #fff; }
-    .tutanak-tablo td.baslik { font-weight: 700; background: #fff; }
+    .tutanak-tablo td.etiket { font-weight: 400; background: #fff; }
+    .tutanak-tablo td.baslik { font-weight: 400; background: #fff; }
     .tutanak-paragraf { font-size: 0.8rem; line-height: 1.3; }
     .imza-cizgi { border-top: 1px solid #333; margin-top: .9rem; padding-top: .2rem; min-height: 1rem; }
 </style>

@@ -21,7 +21,7 @@
     <div class="letterhead mb-3 pb-2 d-flex align-items-start">
         <div style="width:90px;"></div>
         <div class="text-center flex-grow-1">
-            <h4 class="mb-0 fw-bold text-nowrap">ANKARA DEFTERDARLIĞI</h4>
+            <h4 class="mb-0 text-nowrap">ANKARA DEFTERDARLIĞI</h4>
             <div class="text-muted">Sorgu</div>
         </div>
         <div class="text-end small text-muted" style="width:90px;">@DateTime.Today.ToString("dd.MM.yyyy")</div>
@@ -135,6 +135,23 @@
         </table>
     </div>
 </div>
+
+<style>
+    /* Bu belgede hiçbir yazı kalın görünmesin diye paylaşılan kalın-yazı kuralları
+       (".detay-tablo .etiket", ".kimlik-etiket/deger", ".form-section-title",
+       ".satis-tablo th", ".durum-rozet"/".badge") yalnızca bu sayfanın kendi alanında
+       (#sorguAlani) ezilir - diğer sayfalardaki (ör. Dosya Detayı, Listeler) kullanımına
+       dokunulmaz. */
+    #sorguAlani .etiket,
+    #sorguAlani .kimlik-etiket,
+    #sorguAlani .kimlik-deger,
+    #sorguAlani .form-section-title,
+    #sorguAlani .satis-tablo th,
+    #sorguAlani .durum-rozet,
+    #sorguAlani .badge {
+        font-weight: 400;
+    }
+</style>
 
 @section Scripts {
     <script>
