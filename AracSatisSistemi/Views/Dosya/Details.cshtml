@@ -36,7 +36,7 @@
 <div class="letterhead mb-3 pb-2 d-flex align-items-start">
     <div style="width:90px;"></div>
     <div class="text-center flex-grow-1">
-        <h4 class="mb-0 fw-bold text-nowrap">ANKARA DEFTERDARLIĞI</h4>
+        <h4 class="mb-0 text-nowrap">ANKARA DEFTERDARLIĞI</h4>
         <div class="text-muted">Araç Kayıt Belgesi</div>
     </div>
     <div class="text-end small text-muted" style="width:90px;">@Model.KayitTarihi.ToString("dd.MM.yyyy")</div>
@@ -172,7 +172,7 @@
 @if (Model.IkiIhaleArasiFark.HasValue)
 {
     <div class="alert alert-warning">
-        <strong>İki İhale Arası Fark:</strong> @Model.IkiIhaleArasiFark.Value.FarkTutari.ToString("N2") TL,
+        İki İhale Arası Fark: @Model.IkiIhaleArasiFark.Value.FarkTutari.ToString("N2") TL,
         @Model.IkiIhaleArasiFark.Value.KimdenTahsilEdilecek adlı kişiden (ihaleyi kazanıp işlem yapmadığı için)
         tahsil edilmesi gerekmektedir (6183 sayılı Kanun Md. 85/86).
     </div>
@@ -247,6 +247,23 @@
 </div>
 
 <a class="btn btn-secondary mt-3 no-print" asp-action="Index">&larr; Listeye Dön</a>
+
+<style>
+    /* Bu belgede hiçbir yazı kalın görünmesin diye paylaşılan kalın-yazı kuralları
+       (".detay-tablo .etiket", ".kimlik-etiket/deger", ".form-section-title",
+       ".satis-tablo th", ".durum-rozet"/".badge") yalnızca bu sayfanın kendi alanında
+       (#yazdirAlani) ezilir - diğer sayfalardaki (ör. Sorgu, Yazışma, Listeler) kullanımına
+       dokunulmaz. */
+    #yazdirAlani .etiket,
+    #yazdirAlani .kimlik-etiket,
+    #yazdirAlani .kimlik-deger,
+    #yazdirAlani .form-section-title,
+    #yazdirAlani .satis-tablo th,
+    #yazdirAlani .durum-rozet,
+    #yazdirAlani .badge {
+        font-weight: 400;
+    }
+</style>
 
 @section Scripts {
     <script>
