@@ -218,11 +218,23 @@
             <div class="fs-5 fw-bold">@Para(Model.ToplamOtopark)</div>
         </div>
     </div>
-    <div class="col-md-3 col-6">
-        <div class="card p-3 text-center h-100 border-primary">
-            <div class="text-muted small">Toplam Ödenen Tutar</div>
-            <div class="fs-5 fw-bold text-primary">@Para(Model.ToplamOdenenTutar)</div>
-            <div class="text-muted" style="font-size:.7rem;">Satış Bedeli + KDV + Damga Vergisi + Otopark</div>
+    <div class="col-md-6 col-12">
+        <div class="card p-3 h-100 border-primary">
+            <div class="row h-100 align-items-center g-2">
+                <div class="col-md-5 col-12 text-center">
+                    <div class="text-muted small">Toplam Ödenen Tutar</div>
+                    <div class="fs-5 fw-bold text-primary">@Para(Model.ToplamOdenenTutar)</div>
+                    <div class="text-muted" style="font-size:.7rem;">Satış Bedeli + KDV + Damga Vergisi + Otopark</div>
+                </div>
+                <div class="col-md-7 col-12 border-start ps-md-3">
+                    <table class="table table-sm table-borderless mb-0" style="font-size:.82rem;">
+                        <tr><td class="text-muted">Toplam Çekici Ücreti</td><td class="text-end fw-bold">@Para(Model.ToplamCekici)</td></tr>
+                        <tr><td class="text-muted">1. Satışta Satılan</td><td class="text-end fw-bold">@Para(Model.ToplamBirinciSatisBedeli)</td></tr>
+                        <tr><td class="text-muted">2. Satışta Satılan</td><td class="text-end fw-bold">@Para(Model.ToplamIkinciSatisBedeli)</td></tr>
+                        <tr><td class="text-muted">Pazarlıkta Satılan</td><td class="text-end fw-bold">@Para(Model.ToplamPazarlikBedeli)</td></tr>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 </div>

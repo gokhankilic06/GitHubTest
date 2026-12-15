@@ -38,6 +38,7 @@ namespace AracSatisSistemi.Controllers
             public decimal KdvTutari { get; set; }
             public decimal DvTutari { get; set; }
             public decimal OtoparkTutari { get; set; }
+            public decimal CekiciTutari { get; set; }
             public decimal ToplamTutar { get; set; }
 
             public string SatisTuruGorunen => SatisTuru switch
@@ -80,6 +81,10 @@ namespace AracSatisSistemi.Controllers
             public decimal ToplamKdv { get; set; }
             public decimal ToplamDv { get; set; }
             public decimal ToplamOtopark { get; set; }
+            public decimal ToplamCekici { get; set; }
+            public decimal ToplamBirinciSatisBedeli { get; set; }
+            public decimal ToplamIkinciSatisBedeli { get; set; }
+            public decimal ToplamPazarlikBedeli { get; set; }
 
             // Satış bedeli + KDV + damga vergisi + otopark ücretinin toplamı - ekranda
             // ayrı ayrı gösterilen bu dört kalemin hepsini kapsayan tek bir "toplam ödenen
@@ -159,6 +164,11 @@ namespace AracSatisSistemi.Controllers
                 var otopark = x.s != null
                     ? OtoparkHesaplayici.GercekOtoparkUcreti(x.s, x.d.AracCinsi, kategoriSozlugu, genelAyar, x.d.CekiciVar)
                     : 0m;
+                var cekici = x.s != null
+                    ? (x.s.CekiciBedeli ?? (x.d.CekiciVar
+                        ? genelAyar.CekiciUcreti(kategoriSozlugu.TryGetValue(x.d.AracCinsi, out var k0) ? k0 : OtoparkAracKategorisi.KucukArac)
+                        : 0m))
+                    : 0m;
                 var toplam = (satisBedeli ?? 0m) + kdv + dv;
 
                 return new Satir
@@ -184,6 +194,7 @@ namespace AracSatisSistemi.Controllers
                     KdvTutari = kdv,
                     DvTutari = dv,
                     OtoparkTutari = otopark,
+                    CekiciTutari = cekici,
                     ToplamTutar = toplam
                 };
             }).ToList();
@@ -204,7 +215,11 @@ namespace AracSatisSistemi.Controllers
                 ToplamSatisBedeli = satilanlar.Sum(s => s.SatisBedeli ?? 0m),
                 ToplamKdv = satilanlar.Sum(s => s.KdvTutari),
                 ToplamDv = satilanlar.Sum(s => s.DvTutari),
-                ToplamOtopark = satilanlar.Sum(s => s.OtoparkTutari)
+                ToplamOtopark = satilanlar.Sum(s => s.OtoparkTutari),
+                ToplamCekici = satilanlar.Sum(s => s.CekiciTutari),
+                ToplamBirinciSatisBedeli = satilanlar.Where(s => s.SatisTuru == SatisTuru.BirinciSatis).Sum(s => s.SatisBedeli ?? 0m),
+                ToplamIkinciSatisBedeli = satilanlar.Where(s => s.SatisTuru == SatisTuru.IkinciSatis).Sum(s => s.SatisBedeli ?? 0m),
+                ToplamPazarlikBedeli = satilanlar.Where(s => s.SatisTuru == SatisTuru.Pazarlik).Sum(s => s.SatisBedeli ?? 0m)
             };
             model.OrtalamaSatisBedeli = satilanlar.Count > 0 ? Math.Round(model.ToplamSatisBedeli / satilanlar.Count, 2) : 0m;
 
