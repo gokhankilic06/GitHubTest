@@ -500,7 +500,12 @@ else
             bloklar.forEach((blok, i) => {
                 zincir = zincir.then(() => {
                     if (i > 0) pdf.addPage();
-                    return alanDanPdfOlustur(blok, pdf, { kenarBosluk: 10 });
+                    // İhale tutanağı tek bir dosyanın tek sayfalık resmi belgesidir; uzun
+                    // unvan/adres satırları yüzünden taşarsa oranı bozulmadan sayfaya
+                    // sığdırılır. Satış listesi türlerinde ise blok çok satırlı bir tablo
+                    // olabileceğinden (ör. 50 dosyalık liste) gerçek ölçeğinde, gerekirse
+                    // birden fazla sayfaya bölünerek basılmaya devam eder.
+                    return alanDanPdfOlustur(blok, pdf, { kenarBosluk: 10, tekSayfayaSigdir: ihaleMi });
                 });
             });
             return zincir.then(() => {
