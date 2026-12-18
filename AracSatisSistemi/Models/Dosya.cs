@@ -209,10 +209,10 @@ namespace AracSatisSistemi.Models
 
                     if (pazarlik.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
                     {
-                        // Pazarlıkta alıcı ÇIKIP işlemini tamamlamazsa, son çare olarak 6183
-                        // sayılı Kanun Md. 85/86 uyarınca 6183/86 Tek Satış denenir.
-                        var tek = Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.Madde6183_86);
-                        return tek == null ? SurecAsamasi.Madde6183_86Bekliyor : SurecAsamasi.AliciyaTerkBekliyor;
+                        // Pazarlıkta alıcı ÇIKIP işlemini tamamlamazsa, 1./2. Satış'ın aksine burada
+                        // 6183/86 Tek Satış denenmez - doğrudan Alıcıya Terk'e düşer (6183 sayılı
+                        // Kanun Md. 85/86) ve dosya pasife düşüp kapanır.
+                        return SurecAsamasi.AliciyaTerkBekliyor;
                     }
 
                     if (pazarlik.SatisSonucu == SatisSonucu.AliciCikmadi)
