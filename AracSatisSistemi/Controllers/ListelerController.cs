@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AracSatisSistemi.Data;
 using AracSatisSistemi.Models;
+using AracSatisSistemi.Services;
 using ClosedXML.Excel;
 
 namespace AracSatisSistemi.Controllers
@@ -81,6 +82,7 @@ namespace AracSatisSistemi.Controllers
             var ws1 = wb.Worksheets.Add("Arac Durum Listesi");
             string[] b1 = { "Dosya No", "Plaka", "Marka", "Cins", "Adı Soyadı", "Genel Durum", "Durum", "Muhammen Bedel" };
             for (int i = 0; i < b1.Length; i++) ws1.Cell(1, i + 1).Value = b1[i];
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws1, 1, b1.Length);
             int r = 2;
             foreach (var d in aracListesi)
             {
@@ -94,23 +96,30 @@ namespace AracSatisSistemi.Controllers
                 ws1.Cell(r, 8).Value = d.MuhammenBedel;
                 r++;
             }
-            ws1.Columns().AdjustToContents();
+            ExcelStilYardimcisi.VeriAlaniniStille(ws1, 2, r - 1, b1.Length);
+            ExcelStilYardimcisi.ParaSutunuBicimle(ws1, 8, 2, r - 1);
+            if (r > 2) ws1.Range(1, 1, r - 1, b1.Length).SetAutoFilter();
+            ExcelStilYardimcisi.SayfayiHazirla(ws1, yatay: false);
 
             var ws2 = wb.Worksheets.Add("Satis Sonuc Listesi");
             string[] b2 = { "Dosya No", "Satış Türü", "Satış Tarihi", "Sonuç", "Satış Bedeli", "Alıcı" };
             for (int i = 0; i < b2.Length; i++) ws2.Cell(1, i + 1).Value = b2[i];
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws2, 1, b2.Length);
             r = 2;
             foreach (var s in satisListesi)
             {
                 ws2.Cell(r, 1).Value = s.Dosya?.DosyaNo;
                 ws2.Cell(r, 2).Value = s.SatisTuruGorunen;
-                ws2.Cell(r, 3).Value = s.SatisTarihi;
+                ws2.Cell(r, 3).Value = s.SatisTarihi.ToString("dd.MM.yyyy");
                 ws2.Cell(r, 4).Value = s.SonucGorunen;
                 ws2.Cell(r, 5).Value = s.SatisBedeli;
                 ws2.Cell(r, 6).Value = s.AliciAdiSoyadi;
                 r++;
             }
-            ws2.Columns().AdjustToContents();
+            ExcelStilYardimcisi.VeriAlaniniStille(ws2, 2, r - 1, b2.Length);
+            ExcelStilYardimcisi.ParaSutunuBicimle(ws2, 5, 2, r - 1);
+            if (r > 2) ws2.Range(1, 1, r - 1, b2.Length).SetAutoFilter();
+            ExcelStilYardimcisi.SayfayiHazirla(ws2, yatay: false);
 
             using var stream = new MemoryStream();
             wb.SaveAs(stream);

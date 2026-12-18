@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ClosedXML.Excel;
 using AracSatisSistemi.Data;
 using AracSatisSistemi.Models;
+using AracSatisSistemi.Services;
 
 namespace AracSatisSistemi.Controllers
 {
@@ -218,7 +219,7 @@ namespace AracSatisSistemi.Controllers
                 "Otopark+Çekici Toplamı", "Kalan Tutar"
             };
             for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
-            ws.Range(1, 1, 1, baslik.Length).Style.Font.Bold = true;
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws, 1, baslik.Length);
 
             int r = 2;
             int[] paraSutunlari = { 13, 26, 34, 35, 36, 38, 39, 40, 42, 43, 44, 45 };
@@ -274,20 +275,24 @@ namespace AracSatisSistemi.Controllers
                 r++;
             }
 
-            if (r > 2)
+            var sonVeriSatiri = r - 1;
+            ExcelStilYardimcisi.VeriAlaniniStille(ws, 2, sonVeriSatiri, baslik.Length);
+            foreach (var pc in paraSutunlari)
+                ExcelStilYardimcisi.ParaSutunuBicimle(ws, pc, 2, sonVeriSatiri);
+
+            if (sonVeriSatiri >= 2)
             {
-                ws.Range(1, 1, r - 1, baslik.Length).SetAutoFilter();
+                ws.Range(1, 1, sonVeriSatiri, baslik.Length).SetAutoFilter();
                 ws.Cell(r, 1).Value = "TOPLAM";
-                ws.Cell(r, 1).Style.Font.Bold = true;
                 foreach (var pc in paraSutunlari)
                 {
                     var hucre = ws.Cell(r, pc);
-                    hucre.FormulaA1 = $"=SUM({ws.Cell(2, pc).Address}:{ws.Cell(r - 1, pc).Address})";
-                    hucre.Style.Font.Bold = true;
+                    hucre.FormulaA1 = $"=SUM({ws.Cell(2, pc).Address}:{ws.Cell(sonVeriSatiri, pc).Address})";
                     hucre.Style.NumberFormat.Format = "#,##0.00";
                 }
+                ExcelStilYardimcisi.ToplamSatiriniStille(ws, r, baslik.Length);
             }
-            ws.Columns().AdjustToContents();
+            ExcelStilYardimcisi.SayfayiHazirla(ws);
 
             using var stream = new MemoryStream();
             wb.SaveAs(stream);

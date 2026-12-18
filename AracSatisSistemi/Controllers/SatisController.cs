@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AracSatisSistemi.Data;
 using AracSatisSistemi.Models;
+using AracSatisSistemi.Services;
 using ClosedXML.Excel;
 
 namespace AracSatisSistemi.Controllers
@@ -132,12 +133,15 @@ namespace AracSatisSistemi.Controllers
 
             using var wb = new XLWorkbook();
             var ws = wb.Worksheets.Add("Satis Listesi");
-            ws.Cell(1, 1).Value = "ANKARA DEFTERDARLIĞI";
-            ws.Cell(2, 1).Value = $"{TurAdiBuyuk(tur)} LİSTESİ  {tarih.Date:dd.MM.yyyy}";
-
             string[] baslik = { "Sıra No", "Dosya No", "Vergi Dairesi", "Plaka", "Model", "Markası/Cinsi", "KDV", "Muammen Bedel", "(%) 75", "(%) 40", "Teminat", "Satış Sonucu", "Satış Bedeli", "SB/MB %" };
+            ws.Range(1, 1, 1, baslik.Length).Merge().Value = "ANKARA DEFTERDARLIĞI";
+            ws.Range(2, 1, 2, baslik.Length).Merge().Value = $"{TurAdiBuyuk(tur)} LİSTESİ  {tarih.Date:dd.MM.yyyy}";
+            ws.Range(1, 1, 2, baslik.Length).Style.Font.Bold = true;
+            ws.Range(1, 1, 2, baslik.Length).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
             var basSatir = 4;
             for (int i = 0; i < baslik.Length; i++) ws.Cell(basSatir, i + 1).Value = baslik[i];
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws, basSatir, baslik.Length);
 
             var satir = basSatir + 1;
             var sira = 1;
@@ -167,16 +171,22 @@ namespace AracSatisSistemi.Controllers
                 satir++;
             }
 
+            var sonVeriSatiri = satir - 1;
+            ExcelStilYardimcisi.VeriAlaniniStille(ws, basSatir + 1, sonVeriSatiri, baslik.Length);
+            foreach (var sutun in new[] { 8, 9, 10, 11, 13 })
+                ExcelStilYardimcisi.ParaSutunuBicimle(ws, sutun, basSatir + 1, sonVeriSatiri);
+
             if (liste.Count > 0)
             {
+                ws.Range(basSatir, 1, sonVeriSatiri, baslik.Length).SetAutoFilter();
                 ws.Cell(satir, 7).Value = "TOPLAM";
-                ws.Cell(satir, 7).Style.Font.Bold = true;
                 ws.Cell(satir, 8).Value = muhammenToplam;
-                ws.Cell(satir, 8).Style.Font.Bold = true;
+                ws.Cell(satir, 8).Style.NumberFormat.Format = "#,##0.00";
                 ws.Cell(satir, 13).Value = satisBedeliToplam;
-                ws.Cell(satir, 13).Style.Font.Bold = true;
+                ws.Cell(satir, 13).Style.NumberFormat.Format = "#,##0.00";
+                ExcelStilYardimcisi.ToplamSatiriniStille(ws, satir, baslik.Length);
             }
-            ws.Columns().AdjustToContents();
+            ExcelStilYardimcisi.SayfayiHazirla(ws, donacakSatirSayisi: basSatir);
 
             using var stream = new MemoryStream();
             wb.SaveAs(stream);

@@ -370,7 +370,7 @@ namespace AracSatisSistemi.Controllers
                     "KDV (%)", "Muammen Bedeli", "%75", "Teminat %5", "Satış Tarihi", "Satış Sonucu", "SB/MB"
                 };
                 for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
-                ws.Range(1, 1, 1, baslik.Length).Style.Font.Bold = true;
+                ExcelStilYardimcisi.BaslikSatiriniStille(ws, 1, baslik.Length);
 
                 int r = 2, sira = 1;
                 foreach (var s in veri)
@@ -392,20 +392,23 @@ namespace AracSatisSistemi.Controllers
                         : (s.PazarligaGidiyor ? "Pazarlık" : "-");
                     r++; sira++;
                 }
-                if (r > 2)
+                var sonVeriSatiri = r - 1;
+                ExcelStilYardimcisi.VeriAlaniniStille(ws, 2, sonVeriSatiri, baslik.Length);
+                foreach (var sutun in new[] { 7, 8, 9 })
+                    ExcelStilYardimcisi.ParaSutunuBicimle(ws, sutun, 2, sonVeriSatiri);
+                if (sonVeriSatiri >= 2)
                 {
-                    ws.Range(1, 1, r - 1, baslik.Length).SetAutoFilter();
+                    ws.Range(1, 1, sonVeriSatiri, baslik.Length).SetAutoFilter();
                     ws.Cell(r, 6).Value = "TOPLAM";
-                    ws.Cell(r, 6).Style.Font.Bold = true;
                     foreach (var sutun in new[] { 7, 8, 9 })
                     {
                         var hucre = ws.Cell(r, sutun);
-                        hucre.FormulaA1 = $"=SUM({ws.Cell(2, sutun).Address}:{ws.Cell(r - 1, sutun).Address})";
-                        hucre.Style.Font.Bold = true;
+                        hucre.FormulaA1 = $"=SUM({ws.Cell(2, sutun).Address}:{ws.Cell(sonVeriSatiri, sutun).Address})";
                         hucre.Style.NumberFormat.Format = "#,##0.00";
                     }
+                    ExcelStilYardimcisi.ToplamSatiriniStille(ws, r, baslik.Length);
                 }
-                ws.Columns().AdjustToContents();
+                ExcelStilYardimcisi.SayfayiHazirla(ws);
             }
             else
             {
@@ -417,6 +420,7 @@ namespace AracSatisSistemi.Controllers
                     "Komisyon Başkanı", "Komisyon Üye 1", "Komisyon Üye 2", "Komisyon Üye 3"
                 };
                 for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
+                ExcelStilYardimcisi.BaslikSatiriniStille(ws, 1, baslik.Length);
 
                 var satir = 2;
                 foreach (var s in veri)
@@ -441,8 +445,11 @@ namespace AracSatisSistemi.Controllers
                     ws.Cell(satir, 18).Value = s.KomisyonUye3;
                     satir++;
                 }
-                ws.Row(1).Style.Font.Bold = true;
-                ws.Columns().AdjustToContents();
+                var sonVeriSatiri = satir - 1;
+                ExcelStilYardimcisi.VeriAlaniniStille(ws, 2, sonVeriSatiri, baslik.Length);
+                ExcelStilYardimcisi.ParaSutunuBicimle(ws, 11, 2, sonVeriSatiri);
+                if (sonVeriSatiri >= 2) ws.Range(1, 1, sonVeriSatiri, baslik.Length).SetAutoFilter();
+                ExcelStilYardimcisi.SayfayiHazirla(ws);
             }
 
             using var stream = new MemoryStream();
@@ -484,11 +491,12 @@ namespace AracSatisSistemi.Controllers
             Yaz("Tipi", d.AracTipi);
             Yaz("Model Yılı", d.ModelYili);
             Yaz("Renk", d.Renk);
-            Yaz("Muhammen Bedeli (TL)", d.MuhammenBedel);
-            Yaz("Satış Bedeli (TL)", veri.SatisBedeli);
-            Yaz("KDV Tutarı (TL)", veri.KdvTutari);
-            Yaz("Damga Vergisi Tutarı (TL)", veri.DvTutari);
-            Yaz("Toplam Tutar (TL)", veri.ToplamTutar);
+            var paraSatirlari = new List<int>();
+            paraSatirlari.Add(satir); Yaz("Muhammen Bedeli (TL)", d.MuhammenBedel);
+            paraSatirlari.Add(satir); Yaz("Satış Bedeli (TL)", veri.SatisBedeli);
+            paraSatirlari.Add(satir); Yaz("KDV Tutarı (TL)", veri.KdvTutari);
+            paraSatirlari.Add(satir); Yaz("Damga Vergisi Tutarı (TL)", veri.DvTutari);
+            paraSatirlari.Add(satir); Yaz("Toplam Tutar (TL)", veri.ToplamTutar);
             Yaz("Satış Türü", satis.SatisTuruGorunen);
             Yaz("Satış Tarihi", satis.SatisTarihi.ToString("dd.MM.yyyy"));
             Yaz("Alıcı Adı Soyadı", satis.AliciAdiSoyadi);
@@ -497,8 +505,12 @@ namespace AracSatisSistemi.Controllers
             Yaz("Alıcı TC Kimlik No", satis.AliciTCKN);
             Yaz("Vade Tarihi", veri.TahsilTarihi.ToString("dd.MM.yyyy"));
             Yaz("Faturayı Kesecek Otopark", satis.FaturayiKesenOtopark);
-            Yaz("Otopark Ücreti (TL)", veri.OtoparkTutari);
-            Yaz("Çekici Bedeli (TL)", veri.CekiciBedeli);
+            paraSatirlari.Add(satir); Yaz("Otopark Ücreti (TL)", veri.OtoparkTutari);
+            paraSatirlari.Add(satir); Yaz("Çekici Bedeli (TL)", veri.CekiciBedeli);
+            ws.Range(1, 1, satir - 1, 2).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            ws.Range(1, 1, satir - 1, 2).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            foreach (var paraSatiri in paraSatirlari)
+                ws.Cell(paraSatiri, 2).Style.NumberFormat.Format = "#,##0.00";
             ws.Columns().AdjustToContents();
 
             using var stream = new MemoryStream();
@@ -532,16 +544,22 @@ namespace AracSatisSistemi.Controllers
             Yaz("Plaka", dosya.Plaka);
             Yaz("Markası", dosya.AracMarkasi);
             Yaz("Cinsi", dosya.AracCinsi);
+            var muhammenBedelSatiri = satir;
             Yaz("Muhammen Bedel (TL)", dosya.MuhammenBedel);
             Yaz("Durum", dosya.GenelDurumGorunen);
+            ws.Range(1, 1, satir - 1, 2).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            ws.Range(1, 1, satir - 1, 2).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            ws.Cell(muhammenBedelSatiri, 2).Style.NumberFormat.Format = "#,##0.00";
             satir++;
             ws.Cell(satir, 1).Value = "SATIŞ GEÇMİŞİ";
             ws.Cell(satir, 1).Style.Font.Bold = true;
             satir++;
+            var altBaslikSatiri = satir;
             string[] altBaslik = { "Satış Türü", "Satış Tarihi", "Sonuç", "Satış Bedeli", "Alıcı" };
             for (int i = 0; i < altBaslik.Length; i++) ws.Cell(satir, i + 1).Value = altBaslik[i];
-            ws.Row(satir).Style.Font.Bold = true;
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws, satir, altBaslik.Length);
             satir++;
+            var satisGecmisiIlkSatir = satir;
             foreach (var s in dosya.Satislar.OrderBy(s => s.SatisTarihi))
             {
                 ws.Cell(satir, 1).Value = s.SatisTuruGorunen;
@@ -551,6 +569,9 @@ namespace AracSatisSistemi.Controllers
                 ws.Cell(satir, 5).Value = s.AliciAdiSoyadi;
                 satir++;
             }
+            var satisGecmisiSonSatir = satir - 1;
+            ExcelStilYardimcisi.VeriAlaniniStille(ws, satisGecmisiIlkSatir, satisGecmisiSonSatir, altBaslik.Length);
+            ExcelStilYardimcisi.ParaSutunuBicimle(ws, 4, satisGecmisiIlkSatir, satisGecmisiSonSatir);
             ws.Columns().AdjustToContents();
 
             using var stream = new MemoryStream();
