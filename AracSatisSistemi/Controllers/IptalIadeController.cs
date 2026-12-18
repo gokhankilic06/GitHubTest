@@ -255,6 +255,21 @@ namespace AracSatisSistemi.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // POST: /IptalIade/IslemDosyaNoIleGit - "Satış İptali / İadesi" hızlı formundan (bkz.
+        // Views/IptalIade/Index.cshtml) dosya no girilerek doğrudan İşlem Yap ekranına gidiş.
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> IslemDosyaNoIleGit(string dosyaNo)
+        {
+            dosyaNo = (dosyaNo ?? string.Empty).Trim();
+            var dosya = await _db.Dosyalar.FirstOrDefaultAsync(d => d.DosyaNo == dosyaNo);
+            if (dosya == null)
+            {
+                TempData["Hata"] = $"\"{dosyaNo}\" numaralı dosya bulunamadı.";
+                return RedirectToAction(nameof(Index));
+            }
+            return RedirectToAction(nameof(Islem), new { dosyaId = dosya.Id });
+        }
+
         // GET: /IptalIade/Islem?dosyaId=.. - Satılmış bir dosya için iptal/iade formu.
         public async Task<IActionResult> Islem(int dosyaId)
         {
