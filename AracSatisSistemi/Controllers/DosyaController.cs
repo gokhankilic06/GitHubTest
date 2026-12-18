@@ -69,9 +69,14 @@ namespace AracSatisSistemi.Controllers
                 _ => "1. SATIŞ"
             };
 
+            // Teminat yalnızca Çarşamba günleri yapılan resmi ihale satışlarında (1./2. Satış,
+            // 6183/86 Tek Satış) aranır; Pazarlık herhangi bir gün yapılabildiğinden teminat
+            // kavramı pazarlıkta uygulanmaz - bu yüzden sütun pazarlıkta hiç gösterilmez.
+            var teminatGecerli = tur != SatisTuru.Pazarlik;
+
             using var wb = new XLWorkbook();
             var ws = wb.Worksheets.Add("Satis_Oncesi_Liste");
-            const int sutunSayisi = 11;
+            var sutunSayisi = teminatGecerli ? 11 : 10;
 
             // Ekrandaki/basılan çıktıyla aynı başlık bloğu (bkz. Views/Dosya/SatisOncesiListe.cshtml).
             ws.Range(1, 1, 1, sutunSayisi).Merge().Value = "ANKARA DEFTERDARLIĞI";
@@ -82,8 +87,12 @@ namespace AracSatisSistemi.Controllers
             ws.Cell(1, 1).Style.Font.FontSize = 13;
 
             const int baslikSatiri = 3;
-            string[] baslik = { "SN", "Dosya No", "Vergi Dairesi Adı", "Plaka", "Model Yılı Marka/Cinsi", "KDV (%)", "Muhammen Bedeli", "%75", "Teminat %5", "Satış Sonucu", "SB/MB" };
-            for (int i = 0; i < baslik.Length; i++) ws.Cell(baslikSatiri, i + 1).Value = baslik[i];
+            var baslik = new List<string> { "SN", "Dosya No", "Vergi Dairesi Adı", "Plaka", "Model Yılı Marka/Cinsi", "KDV (%)", "Muhammen Bedeli", "%75" };
+            if (teminatGecerli) baslik.Add("Teminat %5");
+            baslik.Add("Satış Sonucu");
+            baslik.Add("SB/MB");
+            var teminatSutunu = teminatGecerli ? 9 : -1;
+            for (int i = 0; i < baslik.Count; i++) ws.Cell(baslikSatiri, i + 1).Value = baslik[i];
             ExcelStilYardimcisi.BaslikSatiriniStille(ws, baslikSatiri, sutunSayisi);
 
             int r = baslikSatiri + 1, sira = 1;
@@ -98,19 +107,20 @@ namespace AracSatisSistemi.Controllers
                 ws.Cell(r, 6).Value = d.KdvOrani;
                 ws.Cell(r, 7).Value = d.MuhammenBedel;
                 ws.Cell(r, 8).Value = yuzde75;
-                ws.Cell(r, 9).Value = d.Teminat;
+                if (teminatGecerli) ws.Cell(r, teminatSutunu).Value = d.Teminat;
                 r++; sira++;
             }
             var sonVeriSatiri = r - 1;
+            var paraSutunlari = teminatGecerli ? new[] { 7, 8, teminatSutunu } : new[] { 7, 8 };
             ExcelStilYardimcisi.VeriAlaniniStille(ws, baslikSatiri + 1, sonVeriSatiri, sutunSayisi);
-            foreach (var sutun in new[] { 7, 8, 9 })
+            foreach (var sutun in paraSutunlari)
                 ExcelStilYardimcisi.ParaSutunuBicimle(ws, sutun, baslikSatiri + 1, sonVeriSatiri);
 
             if (sonVeriSatiri >= baslikSatiri + 1)
             {
                 ws.Range(baslikSatiri, 1, sonVeriSatiri, sutunSayisi).SetAutoFilter();
                 ws.Cell(r, 1).Value = "TOPLAM";
-                foreach (var sutun in new[] { 7, 8, 9 })
+                foreach (var sutun in paraSutunlari)
                 {
                     var hucre = ws.Cell(r, sutun);
                     hucre.FormulaA1 = $"=SUM({ws.Cell(baslikSatiri + 1, sutun).Address}:{ws.Cell(sonVeriSatiri, sutun).Address})";
