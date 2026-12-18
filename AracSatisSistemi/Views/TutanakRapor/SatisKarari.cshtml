@@ -78,6 +78,10 @@
     <table class="tutanak-tablo mt-1">
         <tr><td class="baslik" colspan="4">ALICI BİLGİLERİ</td></tr>
         <tr><td class="etiket">Adı Soyadı/Ünvanı</td><td colspan="3">@satis.AliciAdiSoyadi</td></tr>
+        @if (!string.IsNullOrWhiteSpace(satis.AliciVekili))
+        {
+            <tr><td class="etiket">Vekili</td><td colspan="3">@satis.AliciVekili</td></tr>
+        }
         <tr><td class="etiket">Adresi</td><td colspan="3">@satis.Adres</td></tr>
         <tr><td class="etiket">Vergi Numarası</td><td>@satis.AliciVKN</td><td class="etiket">TC Kimlik Numarası</td><td>@satis.AliciTCKN</td></tr>
         <tr><td class="etiket">Verilen Süre</td><td>3 Gün</td><td class="etiket">Vade Tarihi</td><td>@Model.TahsilTarihi.ToString("dd.MM.yyyy")</td></tr>
