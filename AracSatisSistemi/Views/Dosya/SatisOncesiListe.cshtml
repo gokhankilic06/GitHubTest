@@ -13,6 +13,11 @@
     ViewData["Title"] = "Satış Öncesi Liste";
     var trTR = new System.Globalization.CultureInfo("tr-TR");
     string ParaFormat(decimal deger) => deger.ToString("N2", trTR);
+    // Teminat yalnızca Çarşamba günleri yapılan resmi ihale satışlarında (1./2. Satış,
+    // 6183/86 Tek Satış) aranır; Pazarlık herhangi bir gün yapılabildiğinden teminat
+    // kavramı pazarlıkta uygulanmaz - bu yüzden sütun pazarlıkta hiç gösterilmez.
+    var teminatGecerli = tur != SatisTuru.Pazarlik;
+    var sutunSayisi = teminatGecerli ? 11 : 10;
 }
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
     <h3>Satış Öncesi Liste</h3>
@@ -48,7 +53,10 @@
                     <th>KDV</th>
                     <th>MUAMMEN<br />BEDELİ</th>
                     <th>%75</th>
-                    <th>TEMİNAT<br />%5</th>
+                    @if (teminatGecerli)
+                    {
+                        <th>TEMİNAT<br />%5</th>
+                    }
                     <th>SATIŞ<br />SONUCU</th>
                     <th>SB/MB</th>
                 </tr>
@@ -70,7 +78,10 @@
                         <td class="text-center">%@d.KdvOrani</td>
                         <td class="text-end">@ParaFormat(d.MuhammenBedel)</td>
                         <td class="text-end">@ParaFormat(yuzde75)</td>
-                        <td class="text-end">@ParaFormat(d.Teminat)</td>
+                        @if (teminatGecerli)
+                        {
+                            <td class="text-end">@ParaFormat(d.Teminat)</td>
+                        }
                         <td>&nbsp;</td>
                         <td>&nbsp;</td>
                     </tr>
@@ -78,7 +89,7 @@
                 }
                 @if (!Model.Any())
                 {
-                    <tr><td colspan="11" class="text-center text-muted">@(tur == SatisTuru.Pazarlik || tur == SatisTuru.Madde6183_86 ? $"{turGorunen} bekleyen dosya yok." : $"Bu tarihte {turGorunen} bekleyen dosya yok.")</td></tr>
+                    <tr><td colspan="@sutunSayisi" class="text-center text-muted">@(tur == SatisTuru.Pazarlik || tur == SatisTuru.Madde6183_86 ? $"{turGorunen} bekleyen dosya yok." : $"Bu tarihte {turGorunen} bekleyen dosya yok.")</td></tr>
                 }
             </tbody>
             @if (Model.Any())
@@ -88,7 +99,10 @@
                         <td colspan="6" class="text-end">TOPLAM</td>
                         <td class="text-end">@ParaFormat(muhammenToplam)</td>
                         <td class="text-end">@ParaFormat(yuzde75Toplam)</td>
-                        <td class="text-end">@ParaFormat(teminatToplam)</td>
+                        @if (teminatGecerli)
+                        {
+                            <td class="text-end">@ParaFormat(teminatToplam)</td>
+                        }
                         <td colspan="2"></td>
                     </tr>
                 </tfoot>

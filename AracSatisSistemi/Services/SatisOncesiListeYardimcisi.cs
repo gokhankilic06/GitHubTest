@@ -31,11 +31,19 @@ namespace AracSatisSistemi.Services
                 .ToListAsync();
 
             var havuzTuru = tur == SatisTuru.Pazarlik || tur == SatisTuru.Madde6183_86;
-            // Teminatı olmayan (Muhammen Bedeli 10.000 TL ve altı) dosyalar satış sırasında
-            // ilk ele alınır - dosya no'dan bağımsız olarak listenin en üstünde yer alır.
-            return aktifDosyalar
+            var filtrelenmis = aktifDosyalar
                 .Where(d => d.Asama == asamaBeklenen
-                    && (havuzTuru || (tur == SatisTuru.IkinciSatis ? d.Satis2Tarihi.Date : d.Satis1Tarihi.Date) == tarih.Date))
+                    && (havuzTuru || (tur == SatisTuru.IkinciSatis ? d.Satis2Tarihi.Date : d.Satis1Tarihi.Date) == tarih.Date));
+
+            // Teminat yalnızca Çarşamba günleri yapılan resmi ihale satışlarında (1./2. Satış,
+            // 6183/86 Tek Satış) aranır; Pazarlık herhangi bir gün yapılabildiğinden teminat
+            // kavramı pazarlıkta uygulanmaz (bkz. kullanıcı açıklaması). Bu yüzden teminatsız
+            // (Muhammen Bedeli 10.000 TL ve altı) dosyaların listenin en üstüne alınması da
+            // yalnızca teminatın anlamlı olduğu türlerde yapılır.
+            if (tur == SatisTuru.Pazarlik)
+                return filtrelenmis.OrderBy(d => d.DosyaNo).ToList();
+
+            return filtrelenmis
                 .OrderBy(d => d.Teminat == 0m ? 0 : 1)
                 .ThenBy(d => d.DosyaNo)
                 .ToList();
