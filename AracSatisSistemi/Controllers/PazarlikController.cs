@@ -60,9 +60,8 @@ namespace AracSatisSistemi.Controllers
             var ws = wb.Worksheets.Add("Pazarlik_Listesi");
             string[] baslik = { "Sıra No", "Dosya No", "Vergi Dairesi", "Plaka", "Model", "Markası/Cinsi", "Muhammen Bedel", "İlk Pazarlık Denemesi", "Vergi Dairesine İade Son Tarihi", "Teklif Edilen Bedel", "Alıcı Adı Soyadı" };
             for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
-            ws.Range(1, 1, 1, baslik.Length).Style.Font.Bold = true;
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws, 1, baslik.Length);
 
-            var trTR = new System.Globalization.CultureInfo("tr-TR");
             int r = 2, sira = 1;
             foreach (var d in dosyalar)
             {
@@ -74,21 +73,23 @@ namespace AracSatisSistemi.Controllers
                 ws.Cell(r, 5).Value = d.ModelYili;
                 ws.Cell(r, 6).Value = string.IsNullOrWhiteSpace(d.AracTipi) ? $"{d.AracMarkasi} ({d.AracCinsi})" : $"{d.AracMarkasi} / {d.AracTipi} ({d.AracCinsi})";
                 ws.Cell(r, 7).Value = d.MuhammenBedel;
-                ws.Cell(r, 8).Value = ilkPazarlik?.SatisTarihi;
-                ws.Cell(r, 9).Value = d.PazarlikIadeSonTarihi;
+                ws.Cell(r, 8).Value = ilkPazarlik?.SatisTarihi.ToString("dd.MM.yyyy") ?? "-";
+                ws.Cell(r, 9).Value = d.PazarlikIadeSonTarihi?.ToString("dd.MM.yyyy") ?? "-";
                 r++; sira++;
             }
-            if (r > 2)
+            var sonVeriSatiri = r - 1;
+            ExcelStilYardimcisi.VeriAlaniniStille(ws, 2, sonVeriSatiri, baslik.Length);
+            ExcelStilYardimcisi.ParaSutunuBicimle(ws, 7, 2, sonVeriSatiri);
+            if (sonVeriSatiri >= 2)
             {
-                ws.Range(1, 1, r - 1, baslik.Length).SetAutoFilter();
+                ws.Range(1, 1, sonVeriSatiri, baslik.Length).SetAutoFilter();
                 ws.Cell(r, 1).Value = "TOPLAM";
-                ws.Cell(r, 1).Style.Font.Bold = true;
                 var toplamHucre = ws.Cell(r, 7);
-                toplamHucre.FormulaA1 = $"=SUM({ws.Cell(2, 7).Address}:{ws.Cell(r - 1, 7).Address})";
-                toplamHucre.Style.Font.Bold = true;
+                toplamHucre.FormulaA1 = $"=SUM({ws.Cell(2, 7).Address}:{ws.Cell(sonVeriSatiri, 7).Address})";
                 toplamHucre.Style.NumberFormat.Format = "#,##0.00";
+                ExcelStilYardimcisi.ToplamSatiriniStille(ws, r, baslik.Length);
             }
-            ws.Columns().AdjustToContents();
+            ExcelStilYardimcisi.SayfayiHazirla(ws);
 
             using var stream = new MemoryStream();
             wb.SaveAs(stream);

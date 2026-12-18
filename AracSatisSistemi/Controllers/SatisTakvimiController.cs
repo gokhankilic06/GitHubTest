@@ -48,6 +48,7 @@ namespace AracSatisSistemi.Controllers
             var ws = wb.Worksheets.Add("Satış Takvimi");
             string[] baslik = { "Tarih", "Gün", "Durum", "Hafta Sonu mu", "Resmi Tatil mi", "1. Satış İçin Planlı Dosya", "2. Satış İçin Planlı Dosya" };
             for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws, 1, baslik.Length);
 
             var satir = 2;
             foreach (var t in tumTarihler)
@@ -62,8 +63,10 @@ namespace AracSatisSistemi.Controllers
                 ws.Cell(satir, 7).Value = ikinci.TryGetValue(gun, out var i2) ? i2 : 0;
                 satir++;
             }
-            ws.Columns().AdjustToContents();
-            ws.Row(1).Style.Font.Bold = true;
+            var sonVeriSatiri = satir - 1;
+            ExcelStilYardimcisi.VeriAlaniniStille(ws, 2, sonVeriSatiri, baslik.Length);
+            if (sonVeriSatiri >= 2) ws.Range(1, 1, sonVeriSatiri, baslik.Length).SetAutoFilter();
+            ExcelStilYardimcisi.SayfayiHazirla(ws, yatay: false);
 
             using var stream = new MemoryStream();
             wb.SaveAs(stream);

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AracSatisSistemi.Data;
 using AracSatisSistemi.Models;
+using AracSatisSistemi.Services;
 using ClosedXML.Excel;
 
 namespace AracSatisSistemi.Controllers
@@ -529,28 +530,30 @@ namespace AracSatisSistemi.Controllers
         private static void YaziBaslik(IXLWorksheet ws, string[] basliklar)
         {
             for (int i = 0; i < basliklar.Length; i++) ws.Cell(1, i + 1).Value = basliklar[i];
-            ws.Range(1, 1, 1, basliklar.Length).Style.Font.Bold = true;
+            ExcelStilYardimcisi.BaslikSatiriniStille(ws, 1, basliklar.Length);
         }
 
         // Bir sekmeyi AutoFilter ile filtrelenebilir hale getirir, verilen (1 bazlı) parasal
         // sütunların altına =TOPLA() (SUM) formülü ekler ve sütun genişliklerini ayarlar.
         private static void TabloyuTamamla(IXLWorksheet ws, int sonVeriSatiri, int sutunSayisi, int[] paraSutunlari)
         {
+            ExcelStilYardimcisi.VeriAlaniniStille(ws, 2, sonVeriSatiri, sutunSayisi);
+            foreach (var sutun in paraSutunlari)
+                ExcelStilYardimcisi.ParaSutunuBicimle(ws, sutun, 2, sonVeriSatiri);
             if (sonVeriSatiri >= 2)
             {
                 ws.Range(1, 1, sonVeriSatiri, sutunSayisi).SetAutoFilter();
                 var toplamSatiri = sonVeriSatiri + 1;
                 ws.Cell(toplamSatiri, 1).Value = "TOPLAM";
-                ws.Cell(toplamSatiri, 1).Style.Font.Bold = true;
                 foreach (var sutun in paraSutunlari)
                 {
                     var hucre = ws.Cell(toplamSatiri, sutun);
                     hucre.FormulaA1 = $"=SUM({ws.Cell(2, sutun).Address}:{ws.Cell(sonVeriSatiri, sutun).Address})";
-                    hucre.Style.Font.Bold = true;
                     hucre.Style.NumberFormat.Format = "#,##0.00";
                 }
+                ExcelStilYardimcisi.ToplamSatiriniStille(ws, toplamSatiri, sutunSayisi);
             }
-            ws.Columns().AdjustToContents();
+            ExcelStilYardimcisi.SayfayiHazirla(ws);
         }
 
         // Ham SQLite veritabanı dosyasının (.db) doğrudan indirilmesi - fiziksel yedek olarak kullanılabilir.

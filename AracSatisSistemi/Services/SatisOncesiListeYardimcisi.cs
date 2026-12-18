@@ -31,10 +31,13 @@ namespace AracSatisSistemi.Services
                 .ToListAsync();
 
             var havuzTuru = tur == SatisTuru.Pazarlik || tur == SatisTuru.Madde6183_86;
+            // Teminatı olmayan (Muhammen Bedeli 10.000 TL ve altı) dosyalar satış sırasında
+            // ilk ele alınır - dosya no'dan bağımsız olarak listenin en üstünde yer alır.
             return aktifDosyalar
                 .Where(d => d.Asama == asamaBeklenen
                     && (havuzTuru || (tur == SatisTuru.IkinciSatis ? d.Satis2Tarihi.Date : d.Satis1Tarihi.Date) == tarih.Date))
-                .OrderBy(d => d.DosyaNo)
+                .OrderBy(d => d.Teminat == 0m ? 0 : 1)
+                .ThenBy(d => d.DosyaNo)
                 .ToList();
         }
 
