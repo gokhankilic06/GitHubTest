@@ -51,10 +51,34 @@ namespace AracSatisSistemi.Controllers
             return null;
         }
 
-        // GET: /Satis - Adım 1: Satış Türü ve Satış Tarihi seçimi.
-        public IActionResult Index()
+        // Satış Sonuçlarını Gir'in tek sayfasında gösterilen bir satır: bir dosya ve o
+        // dosya için SonrakiAdim'in bulduğu (şu an sonuç girilmeye uygun) satış türü/tarihi.
+        public class BekleyenSatir
         {
-            return View();
+            public Dosya Dosya { get; set; } = null!;
+            public SatisTuru Tur { get; set; }
+            public DateTime Tarih { get; set; }
+        }
+
+        // GET: /Satis - Tüm satış türlerinde (1./2. Satış, Pazarlık, 6183/86) sonucu
+        // bekleyen TÜM dosyaları, önceden tür/tarih seçmeye gerek kalmadan tek bir listede
+        // gösterir. İhale tarihi henüz gelmemiş 1./2. Satış kayıtları (ileri tarihli) henüz
+        // sonucu girilemeyeceğinden listeye alınmaz (bkz. SonucGir'deki aynı kural).
+        public async Task<IActionResult> Index()
+        {
+            var aktifDosyalar = await _db.Dosyalar.Include(d => d.Satislar)
+                .Where(d => d.Durum == DosyaDurumu.Kayitli || d.Durum == DosyaDurumu.SatisaCikti)
+                .ToListAsync();
+
+            var bugun = DateTime.Today;
+            var satirlar = aktifDosyalar
+                .Select(d => (Dosya: d, Adim: SonrakiAdim(d)))
+                .Where(x => x.Adim.HasValue && x.Adim.Value.tarih.Date <= bugun)
+                .Select(x => new BekleyenSatir { Dosya = x.Dosya, Tur = x.Adim!.Value.tur, Tarih = x.Adim.Value.tarih.Date })
+                .OrderBy(x => x.Tarih).ThenBy(x => x.Dosya.DosyaNo)
+                .ToList();
+
+            return View(satirlar);
         }
 
         // GET: /Satis/Listele?tur=..&tarih=.. - Adım 2: seçilen tür/tarihte ihaleye giren araçlar.
@@ -195,7 +219,7 @@ namespace AracSatisSistemi.Controllers
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", dosyaAdi);
         }
 
-        // GET: /Satis/SonucGir?dosyaId=..&tur=..&tarih=.. - Adım 3: seçilen aracın sonucunu girme formu.
+        // GET: /Satis/SonucGir?dosyaId=..&tur=..&tarih=.. - seçilen aracın sonucunu girme formu.
         public async Task<IActionResult> SonucGir(int dosyaId, SatisTuru tur, DateTime tarih)
         {
             var dosya = await _db.Dosyalar.Include(d => d.Satislar).FirstOrDefaultAsync(d => d.Id == dosyaId);
@@ -204,7 +228,7 @@ namespace AracSatisSistemi.Controllers
             if (!TurGecerliMi(dosya, tur))
             {
                 TempData["Hata"] = "Bu dosya için bu satış türünde sonuç girişi şu an uygun değil (sonuç zaten girilmiş olabilir veya bir önceki aşama tamamlanmamış).";
-                return RedirectToAction(nameof(Listele), new { tur, tarih });
+                return RedirectToAction(nameof(Index));
             }
 
             // Otopark/çekici gibi maliyet alanları ve bunların hesaplaması artık bu
@@ -236,7 +260,7 @@ namespace AracSatisSistemi.Controllers
             if (!TurGecerliMi(dosya, satis.SatisTuru))
             {
                 TempData["Hata"] = "Bu dosya için bu satış türünde sonuç girişi şu an uygun değil (sonuç zaten girilmiş olabilir veya bir önceki aşama tamamlanmamış).";
-                return RedirectToAction(nameof(Listele), new { tur = satis.SatisTuru, tarih = satis.SatisTarihi });
+                return RedirectToAction(nameof(Index));
             }
 
             // İhale günü henüz gelmeden sonucu girilemez (ör. ileri bir tarihe tıklanıp
@@ -244,7 +268,7 @@ namespace AracSatisSistemi.Controllers
             if (satis.SatisTarihi.Date > DateTime.Today)
             {
                 TempData["Hata"] = $"{satis.SatisTarihi:dd.MM.yyyy} tarihi henüz gelmedi; bir satışın sonucu, ihale tarihinden önce girilemez.";
-                return RedirectToAction(nameof(Listele), new { tur = satis.SatisTuru, tarih = satis.SatisTarihi });
+                return RedirectToAction(nameof(Index));
             }
 
             if (!ModelState.IsValid)
@@ -263,7 +287,7 @@ namespace AracSatisSistemi.Controllers
 
             await _db.SaveChangesAsync();
             TempData["Basari"] = $"{dosya.DosyaNo} nolu dosya için satış sonucu kaydedildi.";
-            return RedirectToAction(nameof(Listele), new { tur = satis.SatisTuru, tarih = satis.SatisTarihi });
+            return RedirectToAction(nameof(Index));
         }
 
         // Dosya Detayı ekranındaki "Satış Bilgisi Gir" butonu buraya yönlenir; dosyanın şu anki
