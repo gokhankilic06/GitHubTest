@@ -40,23 +40,26 @@ namespace AracSatisSistemi.Data
             && tarih.DayOfWeek != DayOfWeek.Sunday
             && !resmiTatiller.Contains(tarih.Date);
 
-        // Verilen tarihten itibaren N iş günü sonrasını bulur (hafta sonu ve resmi tatiller
-        // sayılmaz). Ör: Çarşamba ihale + 3 iş günü = Perşembe, Cuma, (hafta sonu atlanır) Pazartesi.
+        // Verilen süre N TAKVİM günü sayılarak hesaplanır (hafta sonu/resmi tatil de sayılan
+        // günlere dahildir); yalnızca bulunan bu SON gün hafta sonuna veya resmi tatile denk
+        // gelirse bir sonraki iş gününe ertelenir. Ör: Perşembe ihale + 3 gün = Cuma(1),
+        // Cumartesi(2), Pazar(3) -> Pazar tatil olduğundan Pazartesi'ye kayar, süre Pazartesi
+        // mesai bitiminde dolar (hafta sonunun kendisi günden SAYILMIYOR değil, sayılıyor -
+        // yalnızca son gün tatile denk gelirse ertelemeye yol açıyor).
         public static DateTime IsGunuEkle(DateTime baslangic, int isGunuSayisi, ICollection<DateTime> resmiTatiller)
         {
-            var tarih = baslangic.Date;
-            var sayac = 0;
-            while (sayac < isGunuSayisi)
+            var tarih = baslangic.Date.AddDays(isGunuSayisi);
+            while (!IsGunuMu(tarih, resmiTatiller))
             {
                 tarih = tarih.AddDays(1);
-                if (IsGunuMu(tarih, resmiTatiller)) sayac++;
             }
             return tarih;
         }
 
         // Bir satışın vade/tahsil tarihi: Alıcı Ödeme Bilgileri'nden "Verilen Süre" elle
-        // girilmişse o kullanılır; girilmemişse satış tarihinden itibaren 3 iş günü (hafta
-        // sonu ve resmi tatiller hariç) - bkz. SatisMaliOzetHesaplayici.Getir'deki aynı kural.
+        // girilmişse o kullanılır; girilmemişse satış tarihinden itibaren 3 gün (bkz.
+        // IsGunuEkle - son gün tatile denk gelirse ertelenir) - bkz.
+        // SatisMaliOzetHesaplayici.Getir'deki aynı kural.
         public static DateTime SatisVadeTarihi(Satis satis, ICollection<DateTime> resmiTatiller)
             => satis.VerilenSure ?? IsGunuEkle(satis.SatisTarihi, 3, resmiTatiller);
 

@@ -65,10 +65,10 @@ namespace AracSatisSistemi.Data
 
             // Alıcı Ödeme Bilgileri ekranından henüz "Verilen Süre" girilmemişse, Yazışma
             // belgelerinde ve Satış Kararı'nda gösterilecek tahsil/vade tarihi önerisi burada
-            // da (AliciOdemeController.Gir'deki ile birebir aynı) 3 iş günü (hafta sonu ve
-            // resmi tatiller hariç) üzerinden hesaplanır - önceden burada sadece +3 takvim
-            // günü kullanılıyordu, bu da hafta sonuna denk gelen satışlarda yanlış (gerçekte
-            // iş günleriyle hesaplanacak) bir tarih göstermesine yol açıyordu.
+            // da (AliciOdemeController.Gir'deki ile birebir aynı) IhaleTarihHesaplayici.IsGunuEkle
+            // ile hesaplanır: satış tarihinden itibaren 3 gün sayılır (hafta sonu/resmi tatil
+            // de sayılan günlere dahildir), yalnızca bulunan bu son gün hafta sonuna/resmi
+            // tatile denk gelirse bir sonraki iş gününe ertelenir.
             DateTime tahsilTarihi;
             if (satis?.VerilenSure.HasValue == true)
             {

@@ -3,8 +3,9 @@ using AracSatisSistemi.Models;
 
 namespace AracSatisSistemi.Data
 {
-    // İhaleyi kazanan alıcı, satış tarihinden sonraki 3 iş günü (hafta sonu ve resmi
-    // tatiller hariç) içinde idareye gelip "Alıcı Ödeme Bilgileri" işlemini
+    // İhaleyi kazanan alıcı, satış tarihinden sonraki 3 gün içinde (bkz.
+    // IhaleTarihHesaplayici.IsGunuEkle - son gün hafta sonu/resmi tatile denk gelirse
+    // bir sonraki iş gününe ertelenir) idareye gelip "Alıcı Ödeme Bilgileri" işlemini
     // tamamlamazsa (VerilenSure hâlâ boşsa), o satış sonucu otomatik olarak
     // "Alıcı İşlem Yapmadı"ya döner; dosya böylece bir sonraki aşamanın (Dosya.Asama)
     // listesinde otomatik olarak yer alır.
