@@ -168,6 +168,67 @@
         }
     </div>
 }
+else if (tutanakTuru == "ihale")
+{
+    // Diğer seçeneklerin (1/2 Satış, Pazarlık, 6183) aksine "İhale Tutanağı" tek bir
+    // Satış Türü'ne karşılık gelmez (dosyanın GÜNCEL aşamasına göre değişir - bkz.
+    // IhaleTutanagiCozucu), bu yüzden aşağıdaki genel "Liste" tablosu (ham, satış bazlı,
+    // türden bağımsız) burada hiç değişmiyordu; "İhale Tutanağı" seçmek ekranda hiçbir
+    // şeyi filtrelemiyormuş gibi görünüyordu. Bunun yerine, tam olarak yazdırılacak/PDF
+    // olacak kayıtlarla (ViewBag.IhaleGorunumleri, aynı dosyaNo/plaka/vergiDairesi/durum/
+    // satisTuru/satisTarihi/satisSonucu filtreleriyle hesaplanmış) birebir aynı, dosya
+    // başına TEK satırlık bir liste gösterilir.
+    var ihaleGorunumleri = (List<IhaleTutanagiGorunumu>)(ViewBag.IhaleGorunumleri ?? new List<IhaleTutanagiGorunumu>());
+    string TurAdi(SatisTuru t) => t switch
+    {
+        SatisTuru.BirinciSatis => "1. Satış",
+        SatisTuru.IkinciSatis => "2. Satış",
+        SatisTuru.Pazarlik => "Pazarlık",
+        SatisTuru.Madde6183_86 => "6183/86 Mad.",
+        _ => t.ToString()
+    };
+    <div class="card p-3 no-print">
+        <div class="form-section-title">İhale Tutanağı - Liste</div>
+        <p class="text-muted small mb-2">
+            Seçilen kriterlere uyan dosyalar, her birinin güncel satış türü/tarihine göre listelenir.
+            Yukarıdaki "Yazdır"/"PDF Olarak Kaydet" bu listedeki TÜM dosyaların İhale Tutanağı'nı tek
+            seferde üretir; "Görüntüle" ise tek bir dosyayı açar.
+        </p>
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Dosya No</th>
+                        <th>Plaka</th>
+                        <th>Adı Soyadı/Ünvanı</th>
+                        <th>Satış Türü</th>
+                        <th>İhale Tarihi/Saati</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var g in ihaleGorunumleri)
+                    {
+                        <tr>
+                            <td>@g.Dosya.DosyaNo</td>
+                            <td>@g.Dosya.Plaka</td>
+                            <td>@g.Dosya.AdiSoyadiUnvani</td>
+                            <td>@TurAdi(g.GosterilecekTur)</td>
+                            <td>@g.GosterilecekTarih.ToString("dd.MM.yyyy") @(g.SatisSaati.HasValue ? g.SatisSaati.Value.ToString(@"hh\:mm") : "")</td>
+                            <td>
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Dosya" asp-action="IhaleTutanagi" asp-route-id="@g.Dosya.Id"><i class="bi bi-eye"></i> Görüntüle</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!ihaleGorunumleri.Any())
+                    {
+                        <tr><td colspan="6" class="text-center text-muted">Kriterlere uyan kayıt bulunamadı.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
 else if (tutanakTuru is "oncesi1satis" or "oncesi2satis" or "oncesipazarlik" or "oncesi6183")
 {
     var oncesi = OncesiBilgisi(tutanakTuru);
