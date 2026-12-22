@@ -153,7 +153,12 @@ namespace AracSatisSistemi.Data
         {
             int yil = DateTime.Now.Year;
             string prefix = $"{yil}/";
+            // IgnoreQueryFilters: silinen (Durum = Silindi) dosyalar normalde global sorgu
+            // filtresiyle (bkz. AppDbContext) gizlenir, ama buradaki hesaplamaya mutlaka
+            // dahil edilmeli - aksi halde silinen bir dosyanın numarası, en yüksek numara
+            // oymuş gibi, yeni bir kayda tekrar verilebilir.
             var sonSira = context.Dosyalar
+                .IgnoreQueryFilters()
                 .Where(d => d.DosyaNo.StartsWith(prefix))
                 .Select(d => d.DosyaNo)
                 .AsEnumerable()

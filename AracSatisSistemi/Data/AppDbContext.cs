@@ -56,6 +56,15 @@ namespace AracSatisSistemi.Data
                 .HasForeignKey<IptalIade>(i => i.DosyaId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // Silinen (Durum = Silindi) dosyalar veritabanından tamamen kaldırılmaz (bkz.
+            // DosyaController.Sil) - bu global sorgu filtresi sayesinde her yerde (listeler,
+            // istatistikler, dosya no üretimi dahil varsayılan _db.Dosyalar sorguları)
+            // otomatik olarak görünmez olurlar; yalnızca Tüm Detay (TumDetayController) ve
+            // dosya no üretimi (SeedData.YeniDosyaNoUret) bilerek IgnoreQueryFilters() ile
+            // bu filtreyi aşıp silinenleri de görür/sayar.
+            modelBuilder.Entity<Dosya>()
+                .HasQueryFilter(d => d.Durum != DosyaDurumu.Silindi);
+
             modelBuilder.Entity<AliciKaydi>()
                 .HasIndex(a => a.VergiNumarasi)
                 .IsUnique();

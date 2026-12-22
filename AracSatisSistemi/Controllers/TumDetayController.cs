@@ -77,7 +77,10 @@ namespace AracSatisSistemi.Controllers
 
         private async Task<List<Satir>> ListeyiGetir(string? dosyaNo, string? plaka, string? vergiDairesi)
         {
-            var sorgu = _db.Dosyalar.Include(d => d.Satislar).AsQueryable();
+            // IgnoreQueryFilters: silinen (Durum = Silindi) dosyalar global sorgu filtresiyle
+            // (bkz. AppDbContext) normalde her yerde gizlenir, ama Tüm Detay bilerek istisna -
+            // silinmiş olsa bile geçmişte yapılmış işlemler burada görünmeye devam eder.
+            var sorgu = _db.Dosyalar.IgnoreQueryFilters().Include(d => d.Satislar).AsQueryable();
             if (!string.IsNullOrWhiteSpace(dosyaNo)) sorgu = sorgu.Where(d => d.DosyaNo == dosyaNo);
             if (!string.IsNullOrWhiteSpace(plaka)) sorgu = sorgu.Where(d => d.Plaka == plaka);
             if (!string.IsNullOrWhiteSpace(vergiDairesi)) sorgu = sorgu.Where(d => d.VergiDairesiAdi == vergiDairesi);
@@ -182,6 +185,7 @@ namespace AracSatisSistemi.Controllers
             DosyaDurumu.IadeEdildi => "İade Edildi",
             DosyaDurumu.Kapandi => "Kapandı",
             DosyaDurumu.AliciyaTerkEdildi => "Alıcıya Terk Edildi",
+            DosyaDurumu.Silindi => "Silindi",
             _ => durum.ToString()
         };
 
@@ -190,9 +194,9 @@ namespace AracSatisSistemi.Controllers
             ViewBag.DosyaNo = dosyaNo;
             ViewBag.Plaka = plaka;
             ViewBag.VergiDairesi = vergiDairesi;
-            ViewBag.DosyaNolar = await _db.Dosyalar.OrderByDescending(d => d.DosyaNo).Select(d => d.DosyaNo).ToListAsync();
-            ViewBag.Plakalar = await _db.Dosyalar.OrderBy(d => d.Plaka).Select(d => d.Plaka).Distinct().ToListAsync();
-            ViewBag.VergiDaireleriListesi = await _db.Dosyalar.OrderBy(d => d.VergiDairesiAdi).Select(d => d.VergiDairesiAdi).Distinct().ToListAsync();
+            ViewBag.DosyaNolar = await _db.Dosyalar.IgnoreQueryFilters().OrderByDescending(d => d.DosyaNo).Select(d => d.DosyaNo).ToListAsync();
+            ViewBag.Plakalar = await _db.Dosyalar.IgnoreQueryFilters().OrderBy(d => d.Plaka).Select(d => d.Plaka).Distinct().ToListAsync();
+            ViewBag.VergiDaireleriListesi = await _db.Dosyalar.IgnoreQueryFilters().OrderBy(d => d.VergiDairesiAdi).Select(d => d.VergiDairesiAdi).Distinct().ToListAsync();
 
             var veri = await ListeyiGetir(dosyaNo, plaka, vergiDairesi);
             return View(veri);

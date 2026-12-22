@@ -108,6 +108,11 @@ namespace AracSatisSistemi.Models
 
         public DosyaDurumu Durum { get; set; } = DosyaDurumu.Kayitli;
 
+        // Durum = Silindi olduğunda bu dosyanın ne zaman silindiğini gösterir (bkz.
+        // DosyaController.Sil); yalnızca Tüm Detay'da görünür.
+        [Display(Name = "Silinme Tarihi")]
+        public DateTime? SilinmeTarihi { get; set; }
+
         // ---- SATIŞ BİLGİLERİ (Kayıt anında otomatik hesaplanan planlanan ihale tarihleri) ----
         // İhaleler her hafta Çarşamba günü yapılır. 1. Satış = kayıttan sonraki ilk Çarşamba,
         // 2. Satış = 1. Satıştan bir sonraki Çarşamba. Resmi tatile denk gelirse bir hafta ertelenir.
@@ -365,6 +370,7 @@ namespace AracSatisSistemi.Models
                 if (Durum == DosyaDurumu.IadeEdildi) return "İade Edildi";
                 if (Durum == DosyaDurumu.Kapandi) return "Kapandı";
                 if (Durum == DosyaDurumu.AliciyaTerkEdildi) return "Alıcıya Terk Edildi";
+                if (Durum == DosyaDurumu.Silindi) return "Silindi";
 
                 return Asama switch
                 {
@@ -390,6 +396,7 @@ namespace AracSatisSistemi.Models
             DosyaDurumu.IadeEdildi => "İade Edildi",
             DosyaDurumu.Kapandi => "Kapandı",
             DosyaDurumu.AliciyaTerkEdildi => "Alıcıya Terk Edildi",
+            DosyaDurumu.Silindi => "Silindi",
             _ => Durum.ToString()
         };
 
@@ -413,6 +420,7 @@ namespace AracSatisSistemi.Models
             DosyaDurumu.IptalEdildi or DosyaDurumu.IadeEdildi => "bg-danger",
             DosyaDurumu.Kapandi => "bg-secondary",
             DosyaDurumu.AliciyaTerkEdildi => "bg-dark",
+            DosyaDurumu.Silindi => "bg-dark",
             _ => "bg-secondary"
         };
     }

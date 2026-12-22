@@ -284,6 +284,25 @@ namespace AracSatisSistemi.Controllers
             return RedirectToAction(nameof(Details), new { id = dosya.Id });
         }
 
+        // POST: /Dosya/Sil - yanlışlıkla oluşturulmuş bir dosya kaydını veritabanından
+        // tamamen silmez (geçmişte yapılmış işlemlerin/denetim izinin kaybolmaması için);
+        // Durum = Silindi olarak işaretler. Global sorgu filtresi (bkz. AppDbContext)
+        // sayesinde bundan sonra hiçbir listede/istatistikte görünmez, yalnızca Tüm Detay'da
+        // kalır. Aynı dosya numarası bir daha asla verilmez (bkz. SeedData.YeniDosyaNoUret).
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Sil(int id)
+        {
+            var dosya = await _db.Dosyalar.FindAsync(id);
+            if (dosya == null) return NotFound();
+
+            dosya.Durum = DosyaDurumu.Silindi;
+            dosya.SilinmeTarihi = DateTime.Now;
+            await _db.SaveChangesAsync();
+
+            TempData["Basari"] = $"{dosya.DosyaNo} nolu dosya silindi.";
+            return RedirectToAction(nameof(Index));
+        }
+
         // GET: /Dosya/IhaleTutanagiAra - Dosya No ile İhale Tutanağı'na erişim (Kayıt İşlemleri
         // ile Satış Sonuçlarını Gir arasındaki adım: ihaleden önce tutanağı yazdırmak için).
         public IActionResult IhaleTutanagiAra(string? dosyaNo)

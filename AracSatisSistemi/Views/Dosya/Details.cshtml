@@ -29,6 +29,10 @@
         <button type="button" class="btn btn-outline-secondary" onclick="yazdirTemiz()"><i class="bi bi-printer"></i> Yazdır</button>
         <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
         <a class="btn btn-outline-success" asp-action="ExcelIndir" asp-route-id="@Model.Id"><i class="bi bi-file-earmark-excel"></i> Excel'e Aktar</a>
+        <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-inline" onsubmit="return confirm('@Model.DosyaNo nolu dosya silinsin mi? Bu dosya artık hiçbir listede görünmeyecek (yalnızca Tüm Detay\'da kalır) ve bu numara başka bir kayda bir daha verilmez.');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Dosyayı Sil</button>
+        </form>
     </div>
 </div>
 
