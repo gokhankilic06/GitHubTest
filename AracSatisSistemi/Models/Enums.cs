@@ -36,7 +36,14 @@ namespace AracSatisSistemi.Models
         Kapandi = 5,
         // 6183 sayılı Kanun Madde 85/86 uyarınca: ihaleyi kazanıp işlemini tamamlamayan
         // alıcıya aracın resen (idarece) terk edilmesi - bkz. IptalIadeController.AliciyaTerk.
-        AliciyaTerkEdildi = 6
+        AliciyaTerkEdildi = 6,
+
+        // Yanlışlıkla oluşturulan bir dosya kaydı veritabanından tamamen silinmez (geçmiş
+        // işlemlerin/denetim izinin kaybolmaması için); bu durumla işaretlenir. Bundan sonra
+        // normal ekranlarda hiç görünmez (bkz. AppDbContext - global sorgu filtresi), yalnızca
+        // Tüm Detay'da kalır; dosya numarası üretiminde de (SeedData.YeniDosyaNoUret) hâlâ
+        // sayılır - böylece silinen dosyanın numarası bir daha asla yeni bir kayda verilmez.
+        Silindi = 7
     }
 
     // Otopark ücret tarifesindeki 4 araç kategorisi.

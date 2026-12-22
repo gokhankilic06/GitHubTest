@@ -35,6 +35,7 @@ namespace AracSatisSistemi.Data
         {
             ["Dosya/Create"] = "Yeni dosya kaydı oluşturdu",
             ["Dosya/Edit"] = "Dosya bilgilerini düzenledi",
+            ["Dosya/Sil"] = "Dosya kaydını sildi",
             ["Satis/SonucGir"] = "Satış sonucu girdi",
             ["Satis/Edit"] = "Satış bilgilerini düzenledi",
             ["AliciOdeme/Gir"] = "Alıcı ödeme bilgilerini kaydetti",
