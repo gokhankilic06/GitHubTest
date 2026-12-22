@@ -15,11 +15,12 @@ namespace AracSatisSistemi.Controllers
 
         private async Task DoldurListeler()
         {
-            // Komisyon oturumu açılabilecek tarihler artık Yıllık Satış Takvimi'nden gelir
-            // (bkz. SatisTakvimiController) - idarenin resmen belirlediği ihale günleri.
-            var bugun = DateTime.Today;
+            // Komisyon oturumu açılabilecek tarihler Yıllık Satış Takvimi'nden gelir (bkz.
+            // SatisTakvimiController) - idarenin resmen belirlediği ihale günleri. Geçmiş
+            // tarihler de listede kalır: 2. Satış'ın komisyon kaydı genelde 1. Satış'tan
+            // günler sonra, tarih geçtikten sonra girildiğinden, yalnızca bugünden sonraki
+            // tarihleri göstermek o tarihin takvimden tamamen kaybolmasına yol açıyordu.
             ViewBag.SatisGunleri = await _db.SatisTarihleri
-                .Where(t => t.Tarih >= bugun)
                 .OrderBy(t => t.Tarih)
                 .Select(t => t.Tarih)
                 .ToListAsync();
