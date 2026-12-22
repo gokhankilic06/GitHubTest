@@ -361,7 +361,43 @@ namespace AracSatisSistemi.Controllers
 
             using var wb = new XLWorkbook();
 
-            if (tutanakTuru is "1satis" or "2satis" or "pazarlik" or "6183")
+            if (tutanakTuru == "ihale")
+            {
+                // Ekrandaki "İhale Tutanağı - Liste" ile birebir aynı, dosya başına TEK satırlık
+                // (güncel satış türü/tarihine göre çözülmüş) veri - bkz. Index'teki aynı yaklaşım.
+                var ihaleGorunumleri = await IhaleGorunumleriGetir(dosyaNo, plaka, vergiDairesi, durum, satisTuru, satisTarihi, satisSonucu);
+                string TurAdi(SatisTuru t) => t switch
+                {
+                    SatisTuru.BirinciSatis => "1. Satış",
+                    SatisTuru.IkinciSatis => "2. Satış",
+                    SatisTuru.Pazarlik => "Pazarlık",
+                    SatisTuru.Madde6183_86 => "6183/86 Mad.",
+                    _ => t.ToString()
+                };
+
+                var ws = wb.Worksheets.Add("İhale Tutanağı Listesi");
+                string[] baslik = { "Dosya No", "Vergi Dairesi Adı", "Plaka", "Adı Soyadı/Ünvanı", "Satış Türü", "İhale Tarihi", "İhale Saati" };
+                for (int i = 0; i < baslik.Length; i++) ws.Cell(1, i + 1).Value = baslik[i];
+                ExcelStilYardimcisi.BaslikSatiriniStille(ws, 1, baslik.Length);
+
+                var r = 2;
+                foreach (var g in ihaleGorunumleri)
+                {
+                    ws.Cell(r, 1).Value = g.Dosya.DosyaNo;
+                    ws.Cell(r, 2).Value = g.Dosya.VergiDairesiAdi;
+                    ws.Cell(r, 3).Value = g.Dosya.Plaka;
+                    ws.Cell(r, 4).Value = g.Dosya.AdiSoyadiUnvani;
+                    ws.Cell(r, 5).Value = TurAdi(g.GosterilecekTur);
+                    ws.Cell(r, 6).Value = g.GosterilecekTarih.ToString("dd.MM.yyyy");
+                    ws.Cell(r, 7).Value = g.SatisSaati.HasValue ? g.SatisSaati.Value.ToString(@"hh\:mm") : "";
+                    r++;
+                }
+                var sonVeriSatiri = r - 1;
+                ExcelStilYardimcisi.VeriAlaniniStille(ws, 2, sonVeriSatiri, baslik.Length);
+                if (sonVeriSatiri >= 2) ws.Range(1, 1, sonVeriSatiri, baslik.Length).SetAutoFilter();
+                ExcelStilYardimcisi.SayfayiHazirla(ws);
+            }
+            else if (tutanakTuru is "1satis" or "2satis" or "pazarlik" or "6183")
             {
                 // Excel sayfa adları "/" karakterini kabul etmediğinden (ör. "6183/86") temizlenir.
                 var ws = wb.Worksheets.Add(ListeBasligi(tutanakTuru).Replace("/", "-"));
