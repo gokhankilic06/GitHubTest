@@ -93,7 +93,9 @@
         <tr>
             <td>@satis.FaturayiKesenOtopark</td>
             <td>@Model.OtoparkTutari.ToString("N2", trTR) TL</td>
-            <td>@(satis.CekiciBedeli.HasValue ? satis.CekiciBedeli.Value.ToString("N2", trTR) + " TL" : "-")</td>
+            @* İdarenin mali ilişkisi yalnızca otoparkladır; çekici bedeli otoparkın kendi iç
+               maliyetidir ve Otopark Ücreti'ne dahildir, burada ayrıca gösterilmez. *@
+            <td>0,00 TL</td>
         </tr>
     </table>
 

@@ -58,10 +58,10 @@ namespace AracSatisSistemi.Data
                     OtoparkHesaplayici.OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, genelAyar),
                     cekiciBedeli, satis.SatisBedeli)
                 : 0m;
-            // Kalan tutar, otopark ücretinin yanı sıra çekici bedelini de düşer - aksi halde
-            // bu ekranda (ve ondan üretilen belgelerde) gösterilen tutar, alıcıya gerçekte
-            // kalacak tutardan çekici bedeli kadar yüksek görünürdü.
-            decimal kalanTutar = satisBedeli - otoparkTutari - cekiciBedeli;
+            // İdarenin mali ilişkisi yalnızca otoparkladır: otopark+çekici toplamı (tavana
+            // vurulmuş olarak) TAMAMEN otoparkTutari'ne yansır, çekici bedeli ayrıca
+            // gösterilmez/düşülmez (bkz. OtoparkHesaplayici.OtoparkTavaniUygula).
+            decimal kalanTutar = satisBedeli - otoparkTutari;
 
             // Alıcı Ödeme Bilgileri ekranından henüz "Verilen Süre" girilmemişse, Yazışma
             // belgelerinde ve Satış Kararı'nda gösterilecek tahsil/vade tarihi önerisi burada
@@ -84,7 +84,10 @@ namespace AracSatisSistemi.Data
                 tahsilTarihi = dosya.KayitTarihi.AddDays(3);
             }
 
-            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, cekiciBedeli, kalanTutar, tahsilTarihi);
+            // CekiciBedeli burada 0 döner (idareye ayrıca gösterilmez/faturalandırılmaz);
+            // yukarıdaki cekiciBedeli değişkeni yalnızca otoparkTutari'nin tavan hesabına
+            // girdi olarak kullanıldı.
+            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, 0m, kalanTutar, tahsilTarihi);
         }
     }
 }
