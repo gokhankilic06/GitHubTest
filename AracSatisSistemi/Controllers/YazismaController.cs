@@ -59,6 +59,27 @@ namespace AracSatisSistemi.Controllers
             ViewBag.Madde6183TalepUygunMu = ilgiliSatis != null;
             ViewBag.AliciyaTerkVeyaFarkVarMi = terkVarMi || ihaleFarki != null;
 
+            // "Tek Satış Yazısı" ve "Alıcıya Terk + Tek Satış Yazısı" butonları - idarenin
+            // gerçek yazı örnekleriyle birebir aynı dille, 1./2. Satış ve (varsa) Tek Satış'ın
+            // GERÇEK sonuçlarını anlatıp tek satış talep eder / tahsil+terk talep eder.
+            var birinciSatis = veri.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
+            var ikinciSatis = veri.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
+            var tekSatis = veri.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.Madde6183_86);
+
+            // Aynı koşul: Dosya.Asama == Madde6183_86Bekliyor iken 1. ve 2. Satış her zaman mevcuttur.
+            ViewBag.TekSatisTalepUygunMu = ilgiliSatis != null && birinciSatis != null && ikinciSatis != null;
+            if ((bool)ViewBag.TekSatisTalepUygunMu)
+            {
+                ViewBag.TekSatisTalepIcerik = YazismaBelgeOlusturucu.TekSatisTalepIcerik(veri.Dosya, birinciSatis!, ikinciSatis!);
+            }
+
+            var terkEdilenSatis = veri.Dosya.TerkEdilecekSatis;
+            ViewBag.AliciyaTerkTekSatisUygunMu = terkEdilenSatis != null && tekSatis != null && birinciSatis != null && ikinciSatis != null;
+            if ((bool)ViewBag.AliciyaTerkTekSatisUygunMu)
+            {
+                ViewBag.AliciyaTerkTekSatisIcerik = YazismaBelgeOlusturucu.AliciyaTerkTekSatisIcerik(veri.Dosya, birinciSatis!, ikinciSatis!, tekSatis!, terkEdilenSatis!);
+            }
+
             // Her Word belgesinin "PDF Olarak Kaydet" ile ürettiği PDF'in TAM OLARAK aynı
             // belgenin metnini içermesi için (bkz. YazismaBelgeOlusturucu), ekranda gizli
             // birer önizleme alanı olarak bu içerikler burada hazırlanır.
@@ -153,6 +174,44 @@ namespace AracSatisSistemi.Controllers
 
             var belge = YazismaBelgeOlusturucu.AliciyaTerkVeFarkBildirimYazisiOlustur(veri.Dosya, veri.Dosya.IptalIade, fark);
             var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_AliciyaTerkFarkBildirimi.docx";
+            return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
+        }
+
+        // Tek Satış Yazısı: yalnızca dosya şu an "6183/86 Bekliyor" aşamasındaysa (1. ve 2.
+        // Satış'ın ikisi de sonuçlanmış) uygundur.
+        public async Task<IActionResult> TekSatisTalepIndir(string dosyaNo)
+        {
+            var veri = await SatisMaliOzetHesaplayici.Getir(_db, dosyaNo);
+            var birinciSatis = veri?.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
+            var ikinciSatis = veri?.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
+            if (veri == null || veri.Dosya.Madde6183_86TalepIcinIlgiliSatis == null || birinciSatis == null || ikinciSatis == null)
+            {
+                TempData["Hata"] = $"\"{dosyaNo}\" numaralı dosya şu an Tek Satış talep etmeye uygun durumda değil.";
+                return RedirectToAction(nameof(Index), new { dosyaNo });
+            }
+
+            var belge = YazismaBelgeOlusturucu.TekSatisTalepYazisiOlustur(veri.Dosya, birinciSatis, ikinciSatis);
+            var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_TekSatisTalebi.docx";
+            return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
+        }
+
+        // Alıcıya Terk + Tek Satış Yazısı: yalnızca dosya "Alıcıya Terk Bekliyor" aşamasında
+        // VE süreç 6183/86 Tek Satış üzerinden gelmişse (bkz. Dosya.TerkEdilecekSatis) uygundur.
+        public async Task<IActionResult> AliciyaTerkTekSatisIndir(string dosyaNo)
+        {
+            var veri = await SatisMaliOzetHesaplayici.Getir(_db, dosyaNo);
+            var birinciSatis = veri?.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
+            var ikinciSatis = veri?.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
+            var tekSatis = veri?.Dosya.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.Madde6183_86);
+            var terkEdilenSatis = veri?.Dosya.TerkEdilecekSatis;
+            if (veri == null || terkEdilenSatis == null || tekSatis == null || birinciSatis == null || ikinciSatis == null)
+            {
+                TempData["Hata"] = $"\"{dosyaNo}\" numaralı dosya şu an Alıcıya Terk + Tek Satış yazısı için uygun durumda değil.";
+                return RedirectToAction(nameof(Index), new { dosyaNo });
+            }
+
+            var belge = YazismaBelgeOlusturucu.AliciyaTerkTekSatisYazisiOlustur(veri.Dosya, birinciSatis, ikinciSatis, tekSatis, terkEdilenSatis);
+            var dosyaAdi = $"{veri.Dosya.DosyaNo.Replace("/", "_")}_AliciyaTerkTekSatis.docx";
             return File(belge, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdi);
         }
 
