@@ -125,6 +125,93 @@ namespace AracSatisSistemi.Services
         public static byte[] AliciyaTerkVeFarkBildirimYazisiOlustur(Dosya dosya, IptalIade? iptalIade, (string KimdenTahsilEdilecek, decimal FarkTutari)? ihaleFarki)
             => BelgeOlustur(AliciyaTerkVeFarkBildirimIcerik(dosya, iptalIade, ihaleFarki));
 
+        // Tek Satış Yazısı: 1. ve 2. Satış'ın (biri "hiç alıcı çıkmadı", diğeri "kazanılıp
+        // ödenmedi" olabilir - her iki açık artırmanın da kendi gerçek sonucu ayrı ayrı
+        // anlatılır) sonrasında, araç için 6183 sayılı Kanun Md. 85/86 uyarınca TEK SATIŞ
+        // talep edilirken kullanılır - idarenin gerçek yazı örneğiyle birebir aynı dille.
+        // Yalnızca Dosya.Asama == Madde6183_86Bekliyor iken uygundur (bu durumda 1. ve 2.
+        // Satış kayıtlarının ikisi de her zaman mevcuttur - bkz. Dosya.Asama).
+        public static List<BelgeParagrafi> TekSatisTalepIcerik(Dosya dosya, Satis birinciSatis, Satis ikinciSatis)
+        {
+            var (borcluNo, borcluNoTuru) = BorcluNo(dosya);
+            var acilis = $"Dairenizin {borcluNo} {borcluNoTuru} numarasında kayıtlı mükellefi {dosya.AdiSoyadiUnvani}'den haczedilerek ilgi sayılı yazınıza istinaden satışa çıkarılan {dosya.Plaka} plakalı araç {AcikArtirmaCumlesi(birinciSatis, "1 inci")} {AcikArtirmaCumlesi(ikinciSatis, "2 nci")}";
+
+            return new List<BelgeParagrafi>
+            {
+                BelgeParagrafi.Tek(acilis, ilkSatirGirintili: true),
+                Bos,
+                BelgeParagrafi.Tek("Bu nedenle 6183 sayılı Amme Alacaklarının Tahsil Usulü Hakkında Kanunun 86 ncı maddesi gereğince işlem yapılabilmesi için dairenizce 85 inci ve müteakip maddeleri gereğince yeniden ilana alınarak, tek satışa çıkarılması gerekmektedir.", ilkSatirGirintili: true),
+                Bos,
+                BelgeParagrafi.Tek("Bilgi edinilmesi ve gereğini arz ederim.", ilkSatirGirintili: true)
+            };
+        }
+
+        public static byte[] TekSatisTalepYazisiOlustur(Dosya dosya, Satis birinciSatis, Satis ikinciSatis)
+            => BelgeOlustur(TekSatisTalepIcerik(dosya, birinciSatis, ikinciSatis));
+
+        // Alıcıya Terk + Tek Satış Yazısı: 1. ve 2. Satış'ın ardından araç 6183/86 uyarınca
+        // tek satışa çıkarılmış, o da (alıcı hiç çıkmayarak ya da yine kazanılıp ödenmeyerek)
+        // sonuçsuz kalmıştır - idarenin gerçek yazı örneğiyle birebir aynı dille, tahsil
+        // edilecek tutar + alıcıya terk talebini tek seferde bildirir. Yalnızca Dosya.Asama
+        // == AliciyaTerkBekliyor VE süreç 6183/86 Tek Satış üzerinden gelmişse uygundur.
+        // "terkEdilenSatis" (bkz. Dosya.TerkEdilecekSatis) tek satışın kendisi alıcı
+        // bulamadıysa 2. Satış'ı kazanıp ödemeyen GERÇEK alıcıyı, tek satışın kendi alıcısı
+        // da kazanıp ödemediyse o alıcıyı gösterir.
+        public static List<BelgeParagrafi> AliciyaTerkTekSatisIcerik(Dosya dosya, Satis birinciSatis, Satis ikinciSatis, Satis tekSatis, Satis terkEdilenSatis)
+        {
+            var (borcluNo, borcluNoTuru) = BorcluNo(dosya);
+            var acilis = $"Dairenizin {borcluNo} {borcluNoTuru} numarasında kayıtlı mükellefi {dosya.AdiSoyadiUnvani}'ye ait {dosya.Plaka} plakalı araç {AcikArtirmaCumlesi(birinciSatis, "1 inci")} {AcikArtirmaCumlesi(ikinciSatis, "2 nci")}";
+
+            var tekSatisTarihi = tekSatis.SatisTarihi.ToString("dd.MM.yyyy", TrTR);
+            var tekSatisSonucu = tekSatis.SatisSonucu == SatisSonucu.AliciIslemYapmadi
+                ? $"{AliciBilgisiDogru(tekSatis)}'e {(tekSatis.SatisBedeli ?? 0m).ToString("N2", TrTR)} TL bedelle satılmış ancak adı geçen, araç bedelini ödememiştir"
+                : "alıcı çıkmamıştır";
+            var tekSatisParagrafi = $"Araç 6183 sayılı Kanunun 86 ncı maddesi gereğince {tekSatisTarihi} tarihinde tek satış olarak ihaleye çıkarılmış olup {tekSatisSonucu}.";
+
+            var terkTutari = (terkEdilenSatis.SatisBedeli ?? 0m).ToString("N2", TrTR);
+            var kdvTutari = Math.Round((terkEdilenSatis.SatisBedeli ?? 0m) * dosya.KdvOrani / 100m, 2).ToString("N2", TrTR);
+            var dvTutari = Math.Round((terkEdilenSatis.SatisBedeli ?? 0m) * dosya.DamgaVergisiOrani / 1000m, 2).ToString("N2", TrTR);
+            var sonucParagrafi = $"Bu itibarla, {AliciBilgisiDogru(terkEdilenSatis)}'den ödenmesi gereken {terkTutari} TL'nin ve (%{dosya.KdvOrani.ToString("0.00", TrTR)}) {kdvTutari} TL KDV ile (%{DvOraniYuzde(dosya)}) {dvTutari} TL Damga Vergisinin 6183 sayılı Kanunun 86 ncı maddesi gereğince hesaplanması gereken tecil faizi ile birlikte tahsili, tahsil edilen tutardan öncelikle otopark ücreti ve Motorlu Taşıtlar Vergisinin, kalan tutar bulunması halinde ise bu tutarın mükellefin dairenize olan borçlarına mahsubu yapılarak aracın alıcıya terk edilmesi gerekmektedir.";
+
+            return new List<BelgeParagrafi>
+            {
+                BelgeParagrafi.Tek(acilis, ilkSatirGirintili: true),
+                Bos,
+                BelgeParagrafi.Tek(tekSatisParagrafi, ilkSatirGirintili: true),
+                Bos,
+                BelgeParagrafi.Tek(sonucParagrafi, ilkSatirGirintili: true),
+                Bos,
+                BelgeParagrafi.Tek("Bilgi edinilmesi ve gereğini arz ederim.", ilkSatirGirintili: true)
+            };
+        }
+
+        public static byte[] AliciyaTerkTekSatisYazisiOlustur(Dosya dosya, Satis birinciSatis, Satis ikinciSatis, Satis tekSatis, Satis terkEdilenSatis)
+            => BelgeOlustur(AliciyaTerkTekSatisIcerik(dosya, birinciSatis, ikinciSatis, tekSatis, terkEdilenSatis));
+
+        // "1 inci"/"2 nci" açık artırmanın GERÇEK sonucuna göre: hiç alıcı çıkmadıysa
+        // "satılamamış olup,", kazanılıp ödenmediyse "... bedelle satılmış ancak adı geçen,
+        // araç bedelini ödememiştir." (bu durumda cümle/paragraf burada sona erer).
+        private static string AcikArtirmaCumlesi(Satis satis, string siraAdi)
+        {
+            var tarih = satis.SatisTarihi.ToString("dd.MM.yyyy", TrTR);
+            if (satis.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
+            {
+                return $"{tarih} tarihinde saat 10.00'da yapılan {siraAdi} açık artırmada {AliciBilgisiDogru(satis)}'e {(satis.SatisBedeli ?? 0m).ToString("N2", TrTR)} TL bedelle satılmış ancak adı geçen, araç bedelini ödememiştir.";
+            }
+            return $"{tarih} tarihinde saat 10.00'da yapılan {siraAdi} açık artırmada satılamamış olup,";
+        }
+
+        // AliciBilgisi'nden farklı olarak alıcının gerçek kimlik türünü (T.C. kimlik / vergi
+        // kimlik) doğru gösterir - idarenin gerçek yazı örneklerinde bu ayrım net yapılıyor.
+        private static string AliciBilgisiDogru(Satis? satis)
+        {
+            var ad = satis?.AliciAdiSoyadi ?? "……………";
+            var vekilEki = !string.IsNullOrWhiteSpace(satis?.AliciVekili) ? $" (Vekili {satis!.AliciVekili})" : "";
+            if (!string.IsNullOrWhiteSpace(satis?.AliciTCKN)) return $"{satis.AliciTCKN} T.C. kimlik numaralı {ad}{vekilEki}";
+            if (!string.IsNullOrWhiteSpace(satis?.AliciVKN)) return $"{satis.AliciVKN} vergi kimlik numaralı {ad}{vekilEki}";
+            return $"…………… T.C. kimlik numaralı {ad}{vekilEki}";
+        }
+
         private static (string borcluNo, string borcluNoTuru) BorcluNo(Dosya dosya)
         {
             if (!string.IsNullOrWhiteSpace(dosya.TCKimlikNumarasi)) return (dosya.TCKimlikNumarasi!, "T.C. kimlik");

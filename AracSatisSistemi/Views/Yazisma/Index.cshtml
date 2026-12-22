@@ -115,6 +115,20 @@
             </a>
             <button type="button" class="btn btn-outline-danger" title="Alıcıya Terk/Fark Bildirimi'nin PDF'ini indir" onclick="pdfAliciyaTerkKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
         }
+        @if ((bool)ViewBag.TekSatisTalepUygunMu)
+        {
+            <a class="btn btn-outline-warning" asp-action="TekSatisTalepIndir" asp-route-dosyaNo="@dosya.DosyaNo" title="Dosya 6183/86 Bekliyor aşamasında olduğundan görünür">
+                <i class="bi bi-file-earmark-text"></i> Tek Satış Yazısı
+            </a>
+            <button type="button" class="btn btn-outline-warning" title="Tek Satış Yazısı'nın PDF'ini indir" onclick="pdfTekSatisKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        }
+        @if ((bool)ViewBag.AliciyaTerkTekSatisUygunMu)
+        {
+            <a class="btn btn-outline-danger" asp-action="AliciyaTerkTekSatisIndir" asp-route-dosyaNo="@dosya.DosyaNo" title="Dosya Alıcıya Terk Bekliyor aşamasında ve süreç 6183/86 Tek Satış üzerinden geldiğinde görünür">
+                <i class="bi bi-exclamation-octagon"></i> Alıcıya Terk + Tek Satış Yazısı
+            </a>
+            <button type="button" class="btn btn-outline-danger" title="Alıcıya Terk + Tek Satış Yazısı'nın PDF'ini indir" onclick="pdfAliciyaTerkTekSatisKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        }
         <button type="button" class="btn btn-outline-secondary" onclick="pdfOlarakKaydet()"><i class="bi bi-file-earmark-pdf"></i> PDF Olarak Kaydet</button>
         <a class="btn btn-outline-danger ms-auto" asp-controller="Home" asp-action="Index"><i class="bi bi-x-circle"></i> Çıkış</a>
     </div>
@@ -127,6 +141,14 @@
     if ((bool)ViewBag.AliciyaTerkVeyaFarkVarMi)
     {
         BelgeAlani("belgeAlaniAliciyaTerk", (List<BelgeParagrafi>)ViewBag.AliciyaTerkFarkIcerik);
+    }
+    if ((bool)ViewBag.TekSatisTalepUygunMu)
+    {
+        BelgeAlani("belgeAlaniTekSatis", (List<BelgeParagrafi>)ViewBag.TekSatisTalepIcerik);
+    }
+    if ((bool)ViewBag.AliciyaTerkTekSatisUygunMu)
+    {
+        BelgeAlani("belgeAlaniAliciyaTerkTekSatis", (List<BelgeParagrafi>)ViewBag.AliciyaTerkTekSatisIcerik);
     }
 
     <div id="yazdirAlani">
@@ -237,6 +259,14 @@ else
 
         function pdfAliciyaTerkKaydet() {
             _belgePdfUret('belgeAlaniAliciyaTerk', 'AliciyaTerkFarkBildirimi_@(dosyaNoTemiz).pdf');
+        }
+
+        function pdfTekSatisKaydet() {
+            _belgePdfUret('belgeAlaniTekSatis', 'TekSatisTalebi_@(dosyaNoTemiz).pdf');
+        }
+
+        function pdfAliciyaTerkTekSatisKaydet() {
+            _belgePdfUret('belgeAlaniAliciyaTerkTekSatis', 'AliciyaTerkTekSatis_@(dosyaNoTemiz).pdf');
         }
 
         // Yazışmalar ve Listeler ekranındaki "PDF" bağlantısından ?otomatikPdf=true ile

@@ -71,6 +71,8 @@ namespace AracSatisSistemi.Data
             ["TutanakRapor/SorguExcelIndir"] = "Sorgu sonucunu Excel'e aktardı",
             ["Yazisma/VergiDairesiYazisiIndir"] = "Vergi Dairesi yazısını indirdi",
             ["Yazisma/UstYaziIndir"] = "Üst yazı belgesini indirdi",
+            ["Yazisma/TekSatisTalepIndir"] = "Tek Satış Yazısı'nı indirdi",
+            ["Yazisma/AliciyaTerkTekSatisIndir"] = "Alıcıya Terk + Tek Satış Yazısı'nı indirdi",
             ["Yedekleme/Indir"] = "Bir yedek dosyasını indirdi",
         };
 
