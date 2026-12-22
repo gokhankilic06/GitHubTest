@@ -163,7 +163,6 @@ namespace AracSatisSistemi.Services
             var satisBedeli = satis?.SatisBedeli ?? 0m;
             var teminat = dosya.Teminat;
             var kalanSonTutar = teminat > 0 ? satisBedeli - teminat : satisBedeli;
-            var cekiciBedeli = satis?.CekiciBedeli ?? 0m;
 
             // "söz konusu araç için teminat olarak yatırılan ... tutarın mahsubundan sonra
             // kalan tutar" tüm öbeği (teminat mahsubu cümlesi) ve son tahsil tarihi idarenin
@@ -193,7 +192,7 @@ namespace AracSatisSistemi.Services
                 Bos,
                 new BelgeParagrafi(new[]
                 {
-                    new BelgeParcasi($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL ve {cekiciBedeli.ToString("N2", TrTR)} TL çekici ücretinin ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması", Kalin: true),
+                    new BelgeParcasi($"- Satış bedelinden öncelikle aracın otopark ücreti {otoparkTutari.ToString("N2", TrTR)} TL tutarının ilgili otoparktan faturası alınmak suretiyle ödemesinin yapılması", Kalin: true),
                     new BelgeParcasi(",")
                 }),
                 new BelgeParagrafi(new[]

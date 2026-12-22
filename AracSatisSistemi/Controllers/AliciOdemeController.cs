@@ -63,7 +63,8 @@ namespace AracSatisSistemi.Controllers
             var aracCinsi = await _db.AracCinsleri.FirstOrDefaultAsync(c => c.Ad == satis.Dosya!.AracCinsi);
             var kategori = aracCinsi?.OtoparkKategorisi ?? OtoparkAracKategorisi.KucukArac;
             var otoparkUcretiHam = OtoparkHesaplayici.OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, genelAyar);
-            var otoparkUcreti = OtoparkHesaplayici.OtoparkTavaniUygula(otoparkUcretiHam, satis.CekiciBedeli ?? 0m, satis.SatisBedeli);
+            var cekiciBedeliGecici = satis.CekiciBedeli ?? 0m;
+            var otoparkUcreti = OtoparkHesaplayici.OtoparkTavaniUygula(otoparkUcretiHam, cekiciBedeliGecici, satis.SatisBedeli);
             var (ilkDonemUcret, ikinciDonemUcret) = genelAyar.OtoparkTarifesi(kategori);
 
             ViewBag.Dosya = satis.Dosya;
@@ -73,9 +74,11 @@ namespace AracSatisSistemi.Controllers
                 : $"{kategori.Gorunen()} (varsayılan - \"{satis.Dosya!.AracCinsi}\" cinsi tanımlı değil)";
             ViewBag.OtoparkGunSayisi = satis.OtoparkGunSayisi;
             ViewBag.OtoparkUcretiHam = otoparkUcretiHam;
+            // otoparkUcreti artık (idarenin yalnızca otoparkla ilişkisi olduğundan) çekici
+            // bedelini de içeren, tavana vurulmuş TOPLAM tutar - ayrıca toplamaya gerek yok.
             ViewBag.OtoparkUcretiHesaplanan = otoparkUcreti;
-            ViewBag.OtoparkToplamHesaplanan = OtoparkHesaplayici.SonucHesapla(otoparkUcreti, satis.CekiciBedeli ?? 0m);
-            ViewBag.OtoparkTavaniUygulandi = satis.SatisBedeli.HasValue && otoparkUcreti < otoparkUcretiHam;
+            ViewBag.OtoparkToplamHesaplanan = OtoparkHesaplayici.SonucHesapla(otoparkUcreti, 0m);
+            ViewBag.OtoparkTavaniUygulandi = satis.SatisBedeli.HasValue && otoparkUcreti < otoparkUcretiHam + cekiciBedeliGecici;
             ViewBag.OtoparkIlkDonemUcret = ilkDonemUcret;
             ViewBag.OtoparkIkinciDonemUcret = ikinciDonemUcret;
             ViewBag.AliciKayitlariJson = System.Text.Json.JsonSerializer.Serialize(
@@ -132,8 +135,8 @@ namespace AracSatisSistemi.Controllers
                 var otoparkUcretiHam = (decimal)ViewBag.OtoparkUcretiHam;
                 var otoparkUcreti = OtoparkHesaplayici.OtoparkTavaniUygula(otoparkUcretiHam, satis.CekiciBedeli.Value, satis.SatisBedeli);
                 ViewBag.OtoparkUcretiHesaplanan = otoparkUcreti;
-                ViewBag.OtoparkToplamHesaplanan = OtoparkHesaplayici.SonucHesapla(otoparkUcreti, satis.CekiciBedeli.Value);
-                ViewBag.OtoparkTavaniUygulandi = satis.SatisBedeli.HasValue && otoparkUcreti < otoparkUcretiHam;
+                ViewBag.OtoparkToplamHesaplanan = OtoparkHesaplayici.SonucHesapla(otoparkUcreti, 0m);
+                ViewBag.OtoparkTavaniUygulandi = satis.SatisBedeli.HasValue && otoparkUcreti < otoparkUcretiHam + satis.CekiciBedeli.Value;
             }
 
             return View(satis);

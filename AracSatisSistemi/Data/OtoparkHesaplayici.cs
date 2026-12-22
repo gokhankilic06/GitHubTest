@@ -30,17 +30,20 @@ namespace AracSatisSistemi.Data
             => Math.Round(otoparkUcreti + cekiciUcreti, 0, MidpointRounding.AwayFromZero);
 
         // İdare talimatı: otopark ücreti + çekici ücreti toplamı, satış bedelinin %30'unu
-        // aşamaz. Çekici ücreti sabit tarife tutarı olarak kabul edilip bu sınırdan düşülür;
-        // kalan kısım otopark ücretinin üst sınırını oluşturur. Satış bedeli henüz belli
-        // değilse (satış sonucu girilmemiş) sınır uygulanmaz.
+        // aşamaz. İdarenin mali ilişkisi yalnızca OTOPARK ile kurulur (çekici bedeli otoparkın
+        // kendi iç maliyetidir, idare tarafından ayrıca tahsil edilmez/gösterilmez) - bu yüzden
+        // otopark+çekici toplamı tavana vurulup TAMAMI "Otopark Ücreti" olarak yansıtılır;
+        // çekici bedelinin ayrıca gösterildiği hiçbir ekran/belge yoktur (bkz. SatisMaliOzetHesaplayici,
+        // YazismaBelgeOlusturucu, SatisKarari.cshtml). Satış bedeli henüz belli değilse (satış
+        // sonucu girilmemiş) sınır uygulanmaz.
         public const decimal OtoparkCekiciTavanOrani = 0.30m;
 
         public static decimal OtoparkTavaniUygula(decimal hamOtoparkUcreti, decimal cekiciUcreti, decimal? satisBedeli)
         {
-            if (!satisBedeli.HasValue) return hamOtoparkUcreti;
+            var toplamHam = hamOtoparkUcreti + cekiciUcreti;
+            if (!satisBedeli.HasValue) return toplamHam;
             var tavan = satisBedeli.Value * OtoparkCekiciTavanOrani;
-            var otoparkIcinKalanTavan = Math.Max(0m, tavan - cekiciUcreti);
-            return Math.Min(hamOtoparkUcreti, otoparkIcinKalanTavan);
+            return Math.Min(toplamHam, tavan);
         }
 
         // Bir Satış kaydının GERÇEK (kademeli, araç kategorisine göre, %30 tavanı uygulanmış)
