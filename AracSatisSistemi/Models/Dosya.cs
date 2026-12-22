@@ -250,12 +250,15 @@ namespace AracSatisSistemi.Models
         }
 
         // "Alıcıya Terk" aşamasındayken, 6183 sayılı Kanun Md. 85/86 uyarınca formun dayandığı
-        // son satış denemesi. İki farklı senaryodan gelinebilir: (1) bir aşamayı KAZANIP işlemini
-        // tamamlamayan alıcı yüzünden ("Alıcı İşlem Yapmadı") - formda o alıcının bilgileri
-        // otomatik dolar; (2) o aşamada HİÇ alıcı çıkmaması ("Alıcı Çıkmadı") yüzünden - bu
-        // durumda "kazanan" bir alıcı yoktur, form yine de hangi satış türünün son deneme
-        // olduğunu göstermek için en son (öncelik sırasına göre) girilmiş kaydı döner, alıcı
-        // alanları boş kalır ve memur gerekirse elle doldurur.
+        // satış denemesi: bir aşamayı KAZANIP işlemini tamamlamayan ("Alıcı İşlem Yapmadı")
+        // GERÇEK alıcı - formda o alıcının bilgileri otomatik dolar. Bu alıcı, Terk'e giden son
+        // aşamadan (ör. Tek Satış) değil, zincirdeki en son GERÇEK kazananın bulunduğu aşamadan
+        // gelir: ör. 2. Satış'ı kazanıp ödeme yapmayan biri varsa ama Tek Satış'a da hiç kimse
+        // katılmadıysa ("Alıcı Çıkmadı"), terk yine 2. Satış'ı kazanan kişiye yapılır - Tek
+        // Satış'ın kendisinin alıcısı yoktur. Yalnızca hiçbir aşamada hiç gerçek bir alıcı
+        // olmadıysa (tüm aşamalar "Alıcı Çıkmadı"), form hangi satış türünün son deneme
+        // olduğunu göstermek için ona düşer; bu durumda alıcı alanları boş kalır ve memur
+        // gerekirse elle doldurur.
         [NotMapped]
         public Satis? TerkEdilecekSatis => Asama == SurecAsamasi.AliciyaTerkBekliyor ? SonIlgiliSatisDenemesi() : null;
 
@@ -265,24 +268,36 @@ namespace AracSatisSistemi.Models
         [NotMapped]
         public Satis? Madde6183_86TalepIcinIlgiliSatis => Asama == SurecAsamasi.Madde6183_86Bekliyor ? SonIlgiliSatisDenemesi() : null;
 
-        // TerkEdilecekSatis ve Madde6183_86TalepIcinIlgiliSatis'in ortak mantığı: en son
-        // (öncelik sırasına göre) girilmiş, sonuçsuz kalmış (Alıcı İşlem Yapmadı veya Alıcı
-        // Çıkmadı) satış denemesini döner. İki farklı senaryodan gelinebilir: (1) bir aşamayı
-        // KAZANIP işlemini tamamlamayan alıcı yüzünden - formda o alıcının bilgileri otomatik
-        // dolar; (2) o aşamada HİÇ alıcı çıkmaması yüzünden - bu durumda "kazanan" bir alıcı
-        // yoktur, yalnızca hangi satış türünün son deneme olduğu gösterilir.
+        // TerkEdilecekSatis ve Madde6183_86TalepIcinIlgiliSatis'in ortak mantığı: GERÇEK bir
+        // alıcısı olan (bir aşamayı KAZANIP işlemini tamamlamayan - "Alıcı İşlem Yapmadı") en
+        // son (öncelik sırasına göre) satış denemesini döner - "Alıcıya Terk" her zaman o
+        // alıcının kimliğiyle ilgilidir, aşamanın kendisi "hiç alıcı çıkmadı" (Alıcı Çıkmadı)
+        // ile sonuçlanmış olsa bile (ör. Tek Satış'a da kimse katılmadıysa, terk yine 2.
+        // Satış'ı kazanıp ödemeyen kişiye yapılır - Tek Satış'ın kendisinin "alıcısı" yoktur).
+        // Hiçbir aşamada GERÇEK bir alıcı hiç olmadıysa (yalnızca "Alıcı Çıkmadı" aşamaları
+        // varsa), en azından hangi satış türünün son deneme olduğunu göstermek için en
+        // üstteki (öncelik sırasına göre) "Alıcı Çıkmadı" kaydına düşülür.
         private Satis? SonIlgiliSatisDenemesi()
         {
             var siralama = new[] { SatisTuru.Madde6183_86, SatisTuru.Pazarlik, SatisTuru.IkinciSatis, SatisTuru.BirinciSatis };
+
             foreach (var tur in siralama)
             {
                 // Pazarlık'ta birden fazla deneme olabileceğinden (bkz. SonKayit) en son
                 // girilen kayıt esas alınır - ilk denemelerin hepsi "Alıcı Çıkmadı" olup asıl
                 // belirleyici (ör. işlem yapmayan alıcı) en sonda girilmiş olabilir.
                 var kayit = SonKayit(tur);
-                if (kayit != null && (kayit.SatisSonucu == SatisSonucu.AliciIslemYapmadi || kayit.SatisSonucu == SatisSonucu.AliciCikmadi))
+                if (kayit != null && kayit.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
                     return kayit;
             }
+
+            foreach (var tur in siralama)
+            {
+                var kayit = SonKayit(tur);
+                if (kayit != null && kayit.SatisSonucu == SatisSonucu.AliciCikmadi)
+                    return kayit;
+            }
+
             return null;
         }
 
