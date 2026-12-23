@@ -40,8 +40,17 @@
                 </tr>
             </thead>
             <tbody>
+                @{
+                    var trTR = new System.Globalization.CultureInfo("tr-TR");
+                    DateTime? sonGosterilenTarih = null;
+                }
                 @foreach (var s in Model)
                 {
+                    if (sonGosterilenTarih != s.Tarih)
+                    {
+                        sonGosterilenTarih = s.Tarih;
+                        <tr class="table-light"><th colspan="5">@s.Tarih.ToString("dd.MM.yyyy (dddd)", trTR)</th></tr>
+                    }
                     <tr class="satir-tiklanabilir" onclick="location.href='@Url.Action("SonucGir", new { dosyaId = s.Dosya.Id, tur = s.Tur, tarih = s.Tarih.ToString("yyyy-MM-dd") })'" style="cursor:pointer;">
                         <td>@s.Dosya.DosyaNo</td>
                         <td>@s.Dosya.Plaka</td>
