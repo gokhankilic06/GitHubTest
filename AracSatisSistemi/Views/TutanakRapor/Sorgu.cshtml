@@ -127,9 +127,31 @@
                         <td>@s.AliciAdiSoyadi</td>
                     </tr>
                 }
-                @if (!Model.Satislar.Any())
+                @{
+                    // 1./2. Satış'ın henüz sonucu girilmemişse (Satislar'da o türe ait kayıt
+                    // yoksa), dosyanın PLANLANMIŞ tarihi (Dosya.Satis1Tarihi/Satis2Tarihi) yine
+                    // de "Bekliyor" olarak gösterilir - aksi halde Sorgu'da bu tarih hiç
+                    // görünmüyordu (kullanıcı talebi).
+                    var birinciKayit = Model.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
+                    var ikinciKayit = Model.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
+                }
+                @if (birinciKayit == null)
                 {
-                    <tr><td colspan="7" class="text-center text-muted">Henüz satış sonucu girilmemiş.</td></tr>
+                    <tr class="table-light">
+                        <td>1. Satış</td>
+                        <td>@Model.Satis1Tarihi.ToString("dd.MM.yyyy")</td>
+                        <td><span class="badge bg-warning text-dark">Bekliyor</span></td>
+                        <td>-</td><td>-</td><td>-</td><td>-</td>
+                    </tr>
+                }
+                else if (ikinciKayit == null)
+                {
+                    <tr class="table-light">
+                        <td>2. Satış</td>
+                        <td>@Model.Satis2Tarihi.ToString("dd.MM.yyyy")</td>
+                        <td><span class="badge bg-warning text-dark">Bekliyor</span></td>
+                        <td>-</td><td>-</td><td>-</td><td>-</td>
+                    </tr>
                 }
             </tbody>
         </table>

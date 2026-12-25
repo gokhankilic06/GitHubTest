@@ -92,7 +92,13 @@
         <tr><td class="etiket">Faturayı Kesecek Otopark Adı</td><td class="etiket">Otopark Ücreti (Bedeli)</td><td class="etiket">Çekici Bedeli</td></tr>
         <tr>
             <td>@satis.FaturayiKesenOtopark</td>
-            <td>@Model.OtoparkTutari.ToString("N2", trTR) TL</td>
+            <td>
+                @Model.OtoparkTutari.ToString("N2", trTR) TL
+                @if (Model.OtoparkTavaniUygulandiMi)
+                {
+                    <div class="small text-muted">(otopark ve çekici ücreti satış bedelinin %30'unu aştığından, satış bedelinin %30'u olarak hesaplanmıştır.)</div>
+                }
+            </td>
             @* İdarenin mali ilişkisi yalnızca otoparkladır; çekici bedeli otoparkın kendi iç
                maliyetidir ve Otopark Ücreti'ne dahildir, burada ayrıca gösterilmez. *@
             <td>0,00 TL</td>
