@@ -344,7 +344,15 @@ namespace AracSatisSistemi.Models
                         if (islemYapmayan?.SatisBedeli.HasValue == true && kayit.SatisBedeli.HasValue
                             && kayit.SatisBedeli.Value < islemYapmayan.SatisBedeli.Value)
                         {
-                            return (islemYapmayan.AliciAdiSoyadi ?? "-", islemYapmayan.SatisBedeli.Value - kayit.SatisBedeli.Value);
+                            // İşlem yapmayan (kazanıp kaçan) alıcı, ihaleye katılırken zaten bir
+                            // Teminat (%5) yatırmıştı; bu teminat kendisine iade edilmez, fark
+                            // tutarına MAHSUP edilir - idarenin tahsil etmesi gereken asıl tutar,
+                            // iki ihale arasındaki HAM farktan bu teminatın düşülmesiyle bulunur.
+                            // Teminat farkı tamamen karşılıyorsa (ya da aşıyorsa) ayrıca tahsil
+                            // edilecek bir fark kalmaz.
+                            var hamFark = islemYapmayan.SatisBedeli.Value - kayit.SatisBedeli.Value;
+                            var fark = hamFark - Teminat;
+                            return fark > 0 ? (islemYapmayan.AliciAdiSoyadi ?? "-", fark) : null;
                         }
                         return null;
                     }

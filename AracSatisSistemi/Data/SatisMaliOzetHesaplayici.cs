@@ -17,7 +17,8 @@ namespace AracSatisSistemi.Data
         decimal OtoparkTutari,
         decimal CekiciBedeli,
         decimal KalanTutar,
-        DateTime TahsilTarihi);
+        DateTime TahsilTarihi,
+        bool OtoparkTavaniUygulandiMi);
 
     public static class SatisMaliOzetHesaplayici
     {
@@ -53,11 +54,16 @@ namespace AracSatisSistemi.Data
             decimal dvTutari = Math.Round(satisBedeli * dosya.DamgaVergisiOrani / 1000m, 2);
             decimal toplamTutar = satisBedeli + kdvTutari + dvTutari;
             decimal cekiciBedeli = satis?.CekiciBedeli ?? 0m;
-            decimal otoparkTutari = satis != null
-                ? OtoparkHesaplayici.OtoparkTavaniUygula(
-                    OtoparkHesaplayici.OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, genelAyar),
-                    cekiciBedeli, satis.SatisBedeli)
+            decimal otoparkUcretiHam = satis != null
+                ? OtoparkHesaplayici.OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, genelAyar)
                 : 0m;
+            decimal otoparkTutari = satis != null
+                ? OtoparkHesaplayici.OtoparkTavaniUygula(otoparkUcretiHam, cekiciBedeli, satis.SatisBedeli)
+                : 0m;
+            // Satış Kararı'nda otopark+çekici toplamının %30 tavanına takılıp takılmadığını
+            // (ve dolayısıyla Otopark Ücreti'nin neden bu rakamı gösterdiğini) açıklayabilmek
+            // için - bkz. Views/TutanakRapor/SatisKarari.cshtml.
+            bool tavanUygulandi = satis != null && otoparkTutari < otoparkUcretiHam + cekiciBedeli;
             // İdarenin mali ilişkisi yalnızca otoparkladır: otopark+çekici toplamı (tavana
             // vurulmuş olarak) TAMAMEN otoparkTutari'ne yansır, çekici bedeli ayrıca
             // gösterilmez/düşülmez (bkz. OtoparkHesaplayici.OtoparkTavaniUygula).
@@ -87,7 +93,7 @@ namespace AracSatisSistemi.Data
             // CekiciBedeli burada 0 döner (idareye ayrıca gösterilmez/faturalandırılmaz);
             // yukarıdaki cekiciBedeli değişkeni yalnızca otoparkTutari'nin tavan hesabına
             // girdi olarak kullanıldı.
-            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, 0m, kalanTutar, tahsilTarihi);
+            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, 0m, kalanTutar, tahsilTarihi, tavanUygulandi);
         }
     }
 }
