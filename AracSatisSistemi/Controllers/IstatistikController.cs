@@ -162,11 +162,11 @@ namespace AracSatisSistemi.Controllers
                 var kdv = satisBedeli.HasValue ? Math.Round(satisBedeli.Value * x.d.KdvOrani / 100m, 2) : 0m;
                 var dv = satisBedeli.HasValue ? Math.Round(satisBedeli.Value * x.d.DamgaVergisiOrani / 1000m, 2) : 0m;
                 var otopark = x.s != null
-                    ? OtoparkHesaplayici.GercekOtoparkUcreti(x.s, x.d.AracCinsi, kategoriSozlugu, genelAyar, x.d.CekiciVar)
+                    ? OtoparkHesaplayici.GercekOtoparkUcreti(x.s, x.d.AracCinsi, kategoriSozlugu, genelAyar, x.d.CekiciVar, x.d.OtoparkKategorisiOverride)
                     : 0m;
                 var cekici = x.s != null
                     ? (x.s.CekiciBedeli ?? (x.d.CekiciVar
-                        ? genelAyar.CekiciUcreti(kategoriSozlugu.TryGetValue(x.d.AracCinsi, out var k0) ? k0 : OtoparkAracKategorisi.KucukArac)
+                        ? genelAyar.CekiciUcreti(x.d.OtoparkKategorisiOverride ?? (kategoriSozlugu.TryGetValue(x.d.AracCinsi, out var k0) ? k0 : OtoparkAracKategorisi.KucukArac))
                         : 0m))
                     : 0m;
                 var toplam = (satisBedeli ?? 0m) + kdv + dv;

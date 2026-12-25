@@ -204,6 +204,11 @@ using (var scope = app.Services.CreateScope())
     try { db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Dosyalar"" ADD COLUMN ""SilinmeTarihi"" TEXT NULL;"); }
     catch { /* sütun zaten varsa göz ardı edilir */ }
 
+    // Dosyaya özel elle otopark ücret kategorisi seçimi sonradan eklendi; eski
+    // veritabanlarında sütun yoksa eklenir.
+    try { db.Database.ExecuteSqlRaw(@"ALTER TABLE ""Dosyalar"" ADD COLUMN ""OtoparkKategorisiOverride"" INTEGER NULL;"); }
+    catch { /* sütun zaten varsa göz ardı edilir */ }
+
     // Daha önceki sürümlerde Komisyon Bilgileri (Ayarlar) ilk kurulumda "Üye 1 (güncelleyin)"
     // gibi yer tutucu metinlerle oluşturuluyordu; bu metinler kalıcı veri olarak kaydedilmiş
     // olabileceğinden, hâlâ tam olarak bu haliyle duran satırlar burada boşa çevrilir.

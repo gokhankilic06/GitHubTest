@@ -57,11 +57,16 @@ namespace AracSatisSistemi.Data
         // kategori sabit tarifesi geçici olarak kullanılır - aksi halde bu ekranlar, çekici
         // bedeli girilene kadar Yazışma/Satış Kararı'ndan FARKLI (daha yüksek) bir otopark
         // ücreti gösterirdi (bkz. SatisMaliOzetHesaplayici.Getir'deki aynı kural).
-        public static decimal GercekOtoparkUcreti(Satis satis, string? aracCinsi, IReadOnlyDictionary<string, OtoparkAracKategorisi> kategoriSozlugu, GenelAyar tarife, bool cekiciVar = false)
+        //
+        // "kategoriOverride": Araç Cinsi'nin kendi kategorisi yerine, bu dosyaya özel elle
+        // seçilmiş bir kategori varsa (bkz. Dosya.OtoparkKategorisiOverride) o kullanılır -
+        // ör. tipik örneklerinden küçük kalan bir kamyonet, "Küçük Araç" tarifesinden
+        // ücretlendirilebilsin diye.
+        public static decimal GercekOtoparkUcreti(Satis satis, string? aracCinsi, IReadOnlyDictionary<string, OtoparkAracKategorisi> kategoriSozlugu, GenelAyar tarife, bool cekiciVar = false, OtoparkAracKategorisi? kategoriOverride = null)
         {
-            var kategori = aracCinsi != null && kategoriSozlugu.TryGetValue(aracCinsi, out var k)
+            var kategori = kategoriOverride ?? (aracCinsi != null && kategoriSozlugu.TryGetValue(aracCinsi, out var k)
                 ? k
-                : OtoparkAracKategorisi.KucukArac;
+                : OtoparkAracKategorisi.KucukArac);
             var cekiciBedeli = satis.CekiciBedeli ?? (cekiciVar ? tarife.CekiciUcreti(kategori) : 0m);
             var hamOtopark = OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, tarife);
             return OtoparkTavaniUygula(hamOtopark, cekiciBedeli, satis.SatisBedeli);

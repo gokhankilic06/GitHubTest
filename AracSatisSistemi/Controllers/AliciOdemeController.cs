@@ -61,7 +61,7 @@ namespace AracSatisSistemi.Controllers
         {
             var genelAyar = await _db.GenelAyarlar.FirstOrDefaultAsync() ?? new GenelAyar();
             var aracCinsi = await _db.AracCinsleri.FirstOrDefaultAsync(c => c.Ad == satis.Dosya!.AracCinsi);
-            var kategori = aracCinsi?.OtoparkKategorisi ?? OtoparkAracKategorisi.KucukArac;
+            var kategori = satis.Dosya!.OtoparkKategorisiOverride ?? aracCinsi?.OtoparkKategorisi ?? OtoparkAracKategorisi.KucukArac;
             var otoparkUcretiHam = OtoparkHesaplayici.OtoparkUcretiHesapla(satis.OtoparkGunSayisi, kategori, genelAyar);
             var cekiciBedeliGecici = satis.CekiciBedeli ?? 0m;
             var otoparkUcreti = OtoparkHesaplayici.OtoparkTavaniUygula(otoparkUcretiHam, cekiciBedeliGecici, satis.SatisBedeli);
@@ -69,9 +69,11 @@ namespace AracSatisSistemi.Controllers
 
             ViewBag.Dosya = satis.Dosya;
             ViewBag.Otoparklar = await _db.Otoparklar.OrderBy(o => o.Ad).ToListAsync();
-            ViewBag.OtoparkKategoriAdi = aracCinsi != null
-                ? kategori.Gorunen()
-                : $"{kategori.Gorunen()} (varsayılan - \"{satis.Dosya!.AracCinsi}\" cinsi tanımlı değil)";
+            ViewBag.OtoparkKategoriAdi = satis.Dosya!.OtoparkKategorisiOverride.HasValue
+                ? $"{kategori.Gorunen()} (bu dosya için elle seçildi)"
+                : aracCinsi != null
+                    ? kategori.Gorunen()
+                    : $"{kategori.Gorunen()} (varsayılan - \"{satis.Dosya!.AracCinsi}\" cinsi tanımlı değil)";
             ViewBag.OtoparkGunSayisi = satis.OtoparkGunSayisi;
             ViewBag.OtoparkUcretiHam = otoparkUcretiHam;
             // otoparkUcreti artık (idarenin yalnızca otoparkla ilişkisi olduğundan) çekici

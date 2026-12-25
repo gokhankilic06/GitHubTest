@@ -169,6 +169,17 @@
             <label class="form-label" asp-for="OtoparkaGirisTarihi"></label>
             <input class="form-control" asp-for="OtoparkaGirisTarihi" type="date" />
         </div>
+        <div class="col-md-2">
+            <label class="form-label" asp-for="OtoparkKategorisiOverride">Otopark Ücret Kategorisi (elle)</label>
+            <select class="form-select" asp-for="OtoparkKategorisiOverride">
+                <option value="">-- Araç cinsine göre otomatik --</option>
+                <option value="1">Küçük Araç</option>
+                <option value="2">Minibüs/Kamyonet</option>
+                <option value="3">Büyük Araç/Kamyon/Tır</option>
+                <option value="4">Motor</option>
+            </select>
+            <div class="form-text">Araç, cinsinin tipik örneklerinden küçük kalıyorsa burada farklı bir kategori seçilebilir.</div>
+        </div>
 
         <div class="col-md-2">
             <label class="form-label" asp-for="MuhammenBedel">Muhammen Bedeli</label>

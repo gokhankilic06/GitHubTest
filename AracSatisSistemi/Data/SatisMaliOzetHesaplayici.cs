@@ -37,7 +37,9 @@ namespace AracSatisSistemi.Data
 
             var genelAyar = await db.GenelAyarlar.FirstOrDefaultAsync() ?? new GenelAyar();
             var aracCinsi = await db.AracCinsleri.FirstOrDefaultAsync(c => c.Ad == dosya.AracCinsi);
-            var kategori = aracCinsi?.OtoparkKategorisi ?? OtoparkAracKategorisi.KucukArac;
+            // Dosyaya özel elle seçilmiş bir otopark kategorisi varsa (bkz.
+            // Dosya.OtoparkKategorisiOverride), Araç Cinsi'nin kendi kategorisinin önüne geçer.
+            var kategori = dosya.OtoparkKategorisiOverride ?? aracCinsi?.OtoparkKategorisi ?? OtoparkAracKategorisi.KucukArac;
 
             // Çekici bedeli henüz Alıcı Ödeme Bilgileri ekranından girilmemişse (bu ekran
             // satıştan sonra, Yazışma/Araç Satış Kararı'ndan DAHA GEÇ doldurulabilir), dosyada

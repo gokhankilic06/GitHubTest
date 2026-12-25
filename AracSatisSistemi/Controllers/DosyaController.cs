@@ -272,6 +272,7 @@ namespace AracSatisSistemi.Controllers
             dosya.KdvOrani = guncel.KdvOrani;
             dosya.DamgaVergisiOrani = guncel.DamgaVergisiOrani;
             dosya.OtoparkaGirisTarihi = guncel.OtoparkaGirisTarihi;
+            dosya.OtoparkKategorisiOverride = guncel.OtoparkKategorisiOverride;
             dosya.KomisyonBaskani = guncel.KomisyonBaskani;
             dosya.KomisyonUye1 = guncel.KomisyonUye1;
             dosya.KomisyonUye2 = guncel.KomisyonUye2;
