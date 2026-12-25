@@ -469,7 +469,7 @@ namespace AracSatisSistemi.Controllers
                         ws.Cell(satir, 5).Value = s.SatisBedeli;
                         ws.Cell(satir, 6).Value = s.AliciAdiSoyadi;
                         ws.Cell(satir, 7).Value = s.AliciVKN ?? s.AliciTCKN;
-                        ws.Cell(satir, 8).Value = OtoparkHesaplayici.GercekOtoparkUcreti(s, d.AracCinsi, otoparkKategoriSozlugu, genelAyar, d.CekiciVar);
+                        ws.Cell(satir, 8).Value = OtoparkHesaplayici.GercekOtoparkUcreti(s, d.AracCinsi, otoparkKategoriSozlugu, genelAyar, d.CekiciVar, d.OtoparkKategorisiOverride);
                         satir++;
                     }
                 }
@@ -696,7 +696,7 @@ namespace AracSatisSistemi.Controllers
                 cmd.Parameters.AddWithValue("?", (object?)s.SatisBedeli ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("?", (object?)s.AliciAdiSoyadi ?? "");
                 cmd.Parameters.AddWithValue("?", IhaleTarihHesaplayici.SatisVadeTarihi(s, resmiTatiller));
-                cmd.Parameters.AddWithValue("?", OtoparkHesaplayici.GercekOtoparkUcreti(s, s.Dosya?.AracCinsi, otoparkKategoriSozlugu, genelAyar, s.Dosya?.CekiciVar ?? false));
+                cmd.Parameters.AddWithValue("?", OtoparkHesaplayici.GercekOtoparkUcreti(s, s.Dosya?.AracCinsi, otoparkKategoriSozlugu, genelAyar, s.Dosya?.CekiciVar ?? false, s.Dosya?.OtoparkKategorisiOverride));
                 cmd.ExecuteNonQuery();
             }
 

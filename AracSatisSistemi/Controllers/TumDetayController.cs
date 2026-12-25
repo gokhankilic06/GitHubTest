@@ -103,8 +103,8 @@ namespace AracSatisSistemi.Controllers
 
                     decimal? kdvTutari = null, dvTutari = null, toplamTutar = null, sbMbYuzde = null, kalanTutar = null;
                     decimal cekiciBedeli = s.CekiciBedeli ?? (d.CekiciVar ? genelAyar.CekiciUcreti(
-                        kategoriSozlugu.TryGetValue(d.AracCinsi, out var k0) ? k0 : OtoparkAracKategorisi.KucukArac) : 0m);
-                    var otoparkUcreti = OtoparkHesaplayici.GercekOtoparkUcreti(s, d.AracCinsi, kategoriSozlugu, genelAyar, d.CekiciVar);
+                        d.OtoparkKategorisiOverride ?? (kategoriSozlugu.TryGetValue(d.AracCinsi, out var k0) ? k0 : OtoparkAracKategorisi.KucukArac)) : 0m);
+                    var otoparkUcreti = OtoparkHesaplayici.GercekOtoparkUcreti(s, d.AracCinsi, kategoriSozlugu, genelAyar, d.CekiciVar, d.OtoparkKategorisiOverride);
 
                     if (s.SatisBedeli.HasValue)
                     {

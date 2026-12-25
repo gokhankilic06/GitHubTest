@@ -123,7 +123,7 @@
                         <td>@s.SonucGorunen</td>
                         <td>@(s.SatisBedeli?.ToString("N2", trTR) ?? "-")</td>
                         <td>@IhaleTarihHesaplayici.SatisVadeTarihi(s, resmiTatiller).ToString("dd.MM.yyyy")</td>
-                        <td>@OtoparkHesaplayici.GercekOtoparkUcreti(s, Model.AracCinsi, otoparkKategoriSozlugu, genelAyar, Model.CekiciVar).ToString("N2", trTR)</td>
+                        <td>@OtoparkHesaplayici.GercekOtoparkUcreti(s, Model.AracCinsi, otoparkKategoriSozlugu, genelAyar, Model.CekiciVar, Model.OtoparkKategorisiOverride).ToString("N2", trTR)</td>
                         <td>@s.AliciAdiSoyadi</td>
                     </tr>
                 }

@@ -81,6 +81,14 @@ namespace AracSatisSistemi.Models
         [Display(Name = "Aracın Bulunduğu Otopark")]
         public string? OtoparkAdi { get; set; }
 
+        // Otopark ücreti normalde Araç Cinsi'nin (AracCinsleri tablosundaki) sabit
+        // kategorisine göre hesaplanır; bazı araçlar (ör. küçük bir kamyonet) o kategorinin
+        // tipik örneklerinden küçük kalabildiğinden, memur bu dosyaya özel olarak daha düşük
+        // bir kategoriden ücretlendirilmesine izin verebilsin diye elle bir kategori seçilebilir.
+        // Boş bırakılırsa (varsayılan) Araç Cinsi'nin kendi kategorisi kullanılmaya devam eder.
+        [Display(Name = "Otopark Ücret Kategorisi (elle seçim)")]
+        public OtoparkAracKategorisi? OtoparkKategorisiOverride { get; set; }
+
         [Display(Name = "Hasar Durumu")]
         public string? HasarDurumu { get; set; }
 
