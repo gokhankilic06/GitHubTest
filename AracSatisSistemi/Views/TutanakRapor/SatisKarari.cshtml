@@ -115,7 +115,16 @@
 
     <div class="text-center mt-1 mb-1">SATIŞ EKİBİ</div>
     <div class="row text-center">
-        <div class="col"><div class="imza-cizgi">@satis.AliciAdiSoyadi</div><span class="small text-muted">ALICI</span></div>
+        <div class="col">
+            <div class="imza-cizgi">
+                @satis.AliciAdiSoyadi
+                @if (!string.IsNullOrWhiteSpace(satis.AliciVekili))
+                {
+                    <br /><text>Vekil:@satis.AliciVekili</text>
+                }
+            </div>
+            <span class="small text-muted">ALICI</span>
+        </div>
         <div class="col"><div class="imza-cizgi">@ViewBag.KomisyonUye1</div><span class="small text-muted">ÜYE</span></div>
         <div class="col"><div class="imza-cizgi">@ViewBag.KomisyonUye2</div><span class="small text-muted">ÜYE</span></div>
         @if (!string.IsNullOrWhiteSpace((string?)ViewBag.KomisyonUye3))
