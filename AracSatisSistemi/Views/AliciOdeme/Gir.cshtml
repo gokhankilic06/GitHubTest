@@ -22,6 +22,10 @@
 <form asp-action="Gir" method="post">
     @Html.AntiForgeryToken()
     <input type="hidden" name="satisId" value="@Model.Id" />
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+    }
 
     <div class="card p-3">
         <div class="form-section-title">Alıcı Bilgileri</div>
@@ -64,6 +68,17 @@
                 </select>
             </div>
             <div class="col-md-3"><label class="form-label" asp-for="OtoparkaGirisTarihi">Aracın Otoparka Giriş Tarihi</label><input class="form-control" asp-for="OtoparkaGirisTarihi" type="date" id="otoparkaGirisTarihi" /></div>
+            <div class="col-md-3">
+                <label class="form-label">Otopark Ücret Kategorisi (elle)</label>
+                <select class="form-select" name="OtoparkKategorisiOverride" id="otoparkKategorisiOverride">
+                    <option value="">-- Araç cinsine göre otomatik --</option>
+                    <option value="1" selected="@(dosya.OtoparkKategorisiOverride == OtoparkAracKategorisi.KucukArac)">Küçük Araç</option>
+                    <option value="2" selected="@(dosya.OtoparkKategorisiOverride == OtoparkAracKategorisi.MinibusKamyonet)">Minibüs/Kamyonet</option>
+                    <option value="3" selected="@(dosya.OtoparkKategorisiOverride == OtoparkAracKategorisi.BuyukArac)">Büyük Araç/Kamyon/Tır</option>
+                    <option value="4" selected="@(dosya.OtoparkKategorisiOverride == OtoparkAracKategorisi.Motor)">Motor</option>
+                </select>
+                <div class="form-text">Araç, cinsinin tipik örneklerinden küçük kalıyorsa burada farklı bir kategori seçilebilir.</div>
+            </div>
             <div class="col-md-3">
                 <label class="form-label" asp-for="CekiciBedeli"></label>
                 @{
@@ -203,11 +218,19 @@
             aliciListesiniCiz('');
         });
 
-        // Otopark ücreti hesaplama - Otoparka Giriş Tarihi veya Çekici Bedeli değiştikçe
-        // sunucudaki (OtoparkHesaplayici) ile aynı mantıkla anlık olarak yeniden hesaplanır.
+        // Otopark ücreti hesaplama - Otoparka Giriş Tarihi, Otopark Ücret Kategorisi veya
+        // Çekici Bedeli değiştikçe sunucudaki (OtoparkHesaplayici) ile aynı mantıkla anlık
+        // olarak yeniden hesaplanır. Kategori seçimi değiştiğinde doğru tarife çiftinin
+        // kullanılabilmesi için her 4 kategorinin tarifesi de burada hazır tutulur.
         const ALTI_AY_GUN = 180;
-        const ilkDonemUcret = @Html.Raw(((decimal)ViewBag.OtoparkIlkDonemUcret).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        const ikinciDonemUcret = @Html.Raw(((decimal)ViewBag.OtoparkIkinciDonemUcret).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        @{ var tarifeGenelAyar = (GenelAyar)ViewBag.GenelAyar; }
+        const tarifeler = {
+            1: [@tarifeGenelAyar.KucukArac6AyaKadar.ToString(System.Globalization.CultureInfo.InvariantCulture), @tarifeGenelAyar.KucukArac6AydanSonra.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+            2: [@tarifeGenelAyar.MinibusKamyonet6AyaKadar.ToString(System.Globalization.CultureInfo.InvariantCulture), @tarifeGenelAyar.MinibusKamyonet6AydanSonra.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+            3: [@tarifeGenelAyar.BuyukArac6AyaKadar.ToString(System.Globalization.CultureInfo.InvariantCulture), @tarifeGenelAyar.BuyukArac6AydanSonra.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+            4: [@tarifeGenelAyar.Motor6AyaKadar.ToString(System.Globalization.CultureInfo.InvariantCulture), @tarifeGenelAyar.Motor6AydanSonra.ToString(System.Globalization.CultureInfo.InvariantCulture)]
+        };
+        const varsayilanKategori = @((int)(OtoparkAracKategorisi)ViewBag.OtoparkVarsayilanKategori);
         const satisTarihi = new Date('@Model.SatisTarihi.ToString("yyyy-MM-dd")');
         // İdare talimatı: otopark + çekici ücreti toplamı satış bedelinin %30'unu aşamaz.
         const satisBedeli = @Html.Raw(Model.SatisBedeli.HasValue ? Model.SatisBedeli.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null");
@@ -223,6 +246,8 @@
                 const giris = new Date(girisInput);
                 gunSayisi = Math.max(Math.round((satisTarihi - giris) / (1000 * 60 * 60 * 24)) + 1, 0);
             }
+            const secilenKategori = parseInt(document.getElementById('otoparkKategorisiOverride').value, 10) || varsayilanKategori;
+            const [ilkDonemUcret, ikinciDonemUcret] = tarifeler[secilenKategori];
             let otoparkUcretiHam;
             if (gunSayisi <= ALTI_AY_GUN) {
                 otoparkUcretiHam = gunSayisi * ilkDonemUcret;
@@ -250,6 +275,7 @@
         }
 
         document.getElementById('otoparkaGirisTarihi').addEventListener('input', otoparkHesapla);
+        document.getElementById('otoparkKategorisiOverride').addEventListener('change', otoparkHesapla);
         document.getElementById('cekiciBedeli').addEventListener('change', otoparkHesapla);
         otoparkHesapla();
     </script>
