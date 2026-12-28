@@ -163,7 +163,11 @@ namespace AracSatisSistemi.Controllers
                         OtoparkaGirisTarihi = s.OtoparkaGirisTarihi,
                         OtoparkGunSayisi = s.OtoparkGunSayisi,
                         OtoparkUcreti = otoparkUcreti,
-                        CekiciBedeli = s.CekiciBedeli,
+                        // s.CekiciBedeli DEĞİL, yukarıdaki (varsayılan ücretle hesaplanmış) cekiciBedeli
+                        // kullanılıyor - aksi halde Alıcı Ödeme Bilgileri ekranına hiç girilmemiş bir
+                        // dosyada bu sütun "-" gösterirken, hemen yanındaki Otopark+Çekici Toplamı
+                        // sütunu aynı tutarı sessizce zaten dahil ediyordu.
+                        CekiciBedeli = cekiciBedeli,
                         OtoparkCekiciToplam = otoparkUcreti + cekiciBedeli,
                         KalanTutar = kalanTutar
                     });
