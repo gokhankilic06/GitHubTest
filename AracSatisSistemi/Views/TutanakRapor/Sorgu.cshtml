@@ -135,7 +135,7 @@
                     var birinciKayit = Model.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
                     var ikinciKayit = Model.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
                 }
-                @if (birinciKayit == null)
+                @if (birinciKayit == null && Model.Asama == Dosya.SurecAsamasi.BirinciSatisBekliyor)
                 {
                     <tr class="table-light">
                         <td>1. Satış</td>
@@ -144,7 +144,7 @@
                         <td>-</td><td>-</td><td>-</td><td>-</td>
                     </tr>
                 }
-                else if (ikinciKayit == null)
+                else if (ikinciKayit == null && Model.Asama == Dosya.SurecAsamasi.IkinciSatisBekliyor)
                 {
                     <tr class="table-light">
                         <td>2. Satış</td>
