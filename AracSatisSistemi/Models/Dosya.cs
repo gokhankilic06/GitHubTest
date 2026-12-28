@@ -194,6 +194,12 @@ namespace AracSatisSistemi.Models
                 var birinci = Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
                 if (birinci == null) return SurecAsamasi.BirinciSatisBekliyor;
 
+                // 1. Satış'ta araç satıldıysa süreç orada biter - asla bir 2. Satış denemesi
+                // yapılmaz (bkz. Durum=Satildi). Bu kontrol olmadan, ikinci==null tek başına
+                // "2. Satış Bekliyor" sanılıp Sorgu gibi ekranlarda satılmış bir dosya için
+                // yanlışlıkla bekleyen bir 2. Satış satırı gösterilebiliyordu.
+                if (birinci.SatisSonucu == SatisSonucu.Satildi) return SurecAsamasi.SurecTamamlandi;
+
                 var ikinci = Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
                 if (ikinci == null) return SurecAsamasi.IkinciSatisBekliyor;
 
