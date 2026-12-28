@@ -83,6 +83,9 @@ namespace AracSatisSistemi.Controllers
             ViewBag.OtoparkTavaniUygulandi = satis.SatisBedeli.HasValue && otoparkUcreti < otoparkUcretiHam + cekiciBedeliGecici;
             ViewBag.OtoparkIlkDonemUcret = ilkDonemUcret;
             ViewBag.OtoparkIkinciDonemUcret = ikinciDonemUcret;
+            // "Otopark Ücret Kategorisi (elle)" dropdown'u "-- Araç cinsine göre otomatik --"
+            // seçiliyken hangi kategorinin tarifesinin kullanılacağını JS tarafında bilebilmek için.
+            ViewBag.OtoparkVarsayilanKategori = aracCinsi?.OtoparkKategorisi ?? OtoparkAracKategorisi.KucukArac;
             ViewBag.AliciKayitlariJson = System.Text.Json.JsonSerializer.Serialize(
                 await _db.AliciKayitlari.OrderBy(a => a.AdiSoyadiUnvani)
                     .Select(a => new { a.VergiNumarasi, a.AdiSoyadiUnvani, a.Vekili, a.Adresi, a.Telefon })
@@ -146,7 +149,7 @@ namespace AracSatisSistemi.Controllers
 
         // POST: /AliciOdeme/Gir
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Gir(int satisId, string? vergiNumarasi, Satis form)
+        public async Task<IActionResult> Gir(int satisId, string? vergiNumarasi, OtoparkAracKategorisi? otoparkKategorisiOverride, Satis form)
         {
             var satis = await _db.Satislar.Include(s => s.Dosya).FirstOrDefaultAsync(s => s.Id == satisId);
             if (satis == null) return NotFound();
@@ -195,6 +198,7 @@ namespace AracSatisSistemi.Controllers
             satis.FaturayiKesenOtopark = form.FaturayiKesenOtopark;
             satis.OtoparkaGirisTarihi = form.OtoparkaGirisTarihi;
             satis.CekiciBedeli = form.CekiciBedeli;
+            satis.Dosya!.OtoparkKategorisiOverride = otoparkKategorisiOverride;
 
             // Bu alıcı daha önce kayıtlı değilse (yeni vergi numarasıysa) alıcı listesine eklenir;
             // sonraki satışlarda "Kayıtlı Alıcılardan Seç" ile tekrar seçilebilsin.

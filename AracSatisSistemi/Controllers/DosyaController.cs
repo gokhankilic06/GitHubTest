@@ -272,7 +272,10 @@ namespace AracSatisSistemi.Controllers
             dosya.KdvOrani = guncel.KdvOrani;
             dosya.DamgaVergisiOrani = guncel.DamgaVergisiOrani;
             dosya.OtoparkaGirisTarihi = guncel.OtoparkaGirisTarihi;
-            dosya.OtoparkKategorisiOverride = guncel.OtoparkKategorisiOverride;
+            // OtoparkKategorisiOverride burada KASTEN kopyalanmıyor: bu alan artık Dosya
+            // Düzenle formunda değil, Alıcı Ödeme Bilgileri ekranında ayarlanıyor (bkz.
+            // AliciOdemeController.Gir POST) - burada kopyalarsak form bu alanı
+            // göndermediğinden her Düzenle kaydında daha önce seçilmiş değer sıfırlanırdı.
             dosya.KomisyonBaskani = guncel.KomisyonBaskani;
             dosya.KomisyonUye1 = guncel.KomisyonUye1;
             dosya.KomisyonUye2 = guncel.KomisyonUye2;
