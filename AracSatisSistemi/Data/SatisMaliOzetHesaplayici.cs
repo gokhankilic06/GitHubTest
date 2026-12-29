@@ -92,10 +92,12 @@ namespace AracSatisSistemi.Data
                 tahsilTarihi = dosya.KayitTarihi.AddDays(3);
             }
 
-            // CekiciBedeli burada 0 döner (idareye ayrıca gösterilmez/faturalandırılmaz);
-            // yukarıdaki cekiciBedeli değişkeni yalnızca otoparkTutari'nin tavan hesabına
-            // girdi olarak kullanıldı.
-            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, 0m, kalanTutar, tahsilTarihi, tavanUygulandi);
+            // Çekici Bedeli artık Satış Kararı/Yazışma'da gerçek (girilmiş veya kategori
+            // varsayılanı) tutarıyla gösteriliyor - kullanıcı talebi: idare bu tutarı ayrıca
+            // tahsil etmese de belgede "0,00 TL" yazması kafa karıştırıyordu. KalanTutar zaten
+            // otoparkTutari üzerinden (tavana vurulmuş toplamla) hesaplandığından burada ayrıca
+            // düşülmüyor - aksi halde çift sayılırdı.
+            return new SatisMaliOzet(dosya, satis, satisBedeli, kdvTutari, dvTutari, toplamTutar, otoparkTutari, cekiciBedeli, kalanTutar, tahsilTarihi, tavanUygulandi);
         }
     }
 }
