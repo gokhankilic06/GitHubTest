@@ -206,13 +206,15 @@ namespace AracSatisSistemi.Models
                 if (birinci.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
                 {
                     // 2. Satış, 1. Satışı kazanıp kaçan alıcı yüzünden yapılan yeniden-satış
-                    // denemesidir: burada da hiç alıcı çıkmazsa doğrudan Alıcıya Terk'e gidilir.
-                    if (ikinci.SatisSonucu == SatisSonucu.AliciCikmadi) return SurecAsamasi.AliciyaTerkBekliyor;
-
-                    if (ikinci.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
+                    // denemesidir: burada hiç alıcı çıkmazsa VEYA 2. Satış'ı kazanan alıcı da
+                    // işlem yapmazsa doğrudan Alıcıya Terk'e gidilir - 6183/86 Tek Satış BURADA
+                    // uygulanmaz (kullanıcı teyidi: 1. Satış zaten satıldığından, 6183/86'ya
+                    // düşmenin ön koşulu olan "1. Satış'ta hiç alıcı çıkmaması" burada sağlanmaz;
+                    // 6183/86 yalnızca aşağıdaki "1. Satış'ta hiç alıcı çıkmadı + 2. Satış'ı
+                    // kazanan alıcı işlem yapmadı" dalında devreye girer).
+                    if (ikinci.SatisSonucu == SatisSonucu.AliciCikmadi || ikinci.SatisSonucu == SatisSonucu.AliciIslemYapmadi)
                     {
-                        var tek = Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.Madde6183_86);
-                        return tek == null ? SurecAsamasi.Madde6183_86Bekliyor : SurecAsamasi.AliciyaTerkBekliyor;
+                        return SurecAsamasi.AliciyaTerkBekliyor;
                     }
 
                     return SurecAsamasi.SurecTamamlandi; // ikinci == Satildi ise bu noktaya hiç gelinmez (Durum=Satildi olur)
