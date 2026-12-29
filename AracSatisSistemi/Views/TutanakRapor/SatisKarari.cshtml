@@ -99,9 +99,13 @@
                     <div class="small text-muted">(otopark ve çekici ücreti satış bedelinin %30'unu aştığından, satış bedelinin %30'u olarak hesaplanmıştır.)</div>
                 }
             </td>
-            @* İdarenin mali ilişkisi yalnızca otoparkladır; çekici bedeli otoparkın kendi iç
-               maliyetidir ve Otopark Ücreti'ne dahildir, burada ayrıca gösterilmez. *@
-            <td>0,00 TL</td>
+            <td>
+                @Model.CekiciBedeli.ToString("N2", trTR) TL
+                @if (Model.CekiciBedeli > 0)
+                {
+                    <div class="small text-muted">(bu tutar idarece ayrıca tahsil edilmez, Otopark Ücreti'ne dahildir.)</div>
+                }
+            </td>
         </tr>
     </table>
 

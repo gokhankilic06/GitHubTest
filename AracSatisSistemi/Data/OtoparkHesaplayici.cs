@@ -31,11 +31,13 @@ namespace AracSatisSistemi.Data
 
         // İdare talimatı: otopark ücreti + çekici ücreti toplamı, satış bedelinin %30'unu
         // aşamaz. İdarenin mali ilişkisi yalnızca OTOPARK ile kurulur (çekici bedeli otoparkın
-        // kendi iç maliyetidir, idare tarafından ayrıca tahsil edilmez/gösterilmez) - bu yüzden
-        // otopark+çekici toplamı tavana vurulup TAMAMI "Otopark Ücreti" olarak yansıtılır;
-        // çekici bedelinin ayrıca gösterildiği hiçbir ekran/belge yoktur (bkz. SatisMaliOzetHesaplayici,
-        // YazismaBelgeOlusturucu, SatisKarari.cshtml). Satış bedeli henüz belli değilse (satış
-        // sonucu girilmemiş) sınır uygulanmaz.
+        // kendi iç maliyetidir, idare tarafından AYRICA TAHSİL EDİLMEZ) - bu yüzden otopark+çekici
+        // toplamı tavana vurulup TAMAMI "Otopark Ücreti" olarak tahsil edilir (bkz.
+        // SatisMaliOzetHesaplayici, OtoparkTavaniUygula). Çekici bedeli yine de Satış
+        // Kararı/Yazışma'da kendi satırında BİLGİ AMAÇLI olarak (gerçek/varsayılan tutarıyla,
+        // "0,00 TL" değil) ayrıca gösterilir - kullanıcı talebi: belgede hep "0,00 TL" yazması
+        // kafa karıştırıyordu. Satış bedeli henüz belli değilse (satış sonucu girilmemiş) sınır
+        // uygulanmaz.
         public const decimal OtoparkCekiciTavanOrani = 0.30m;
 
         public static decimal OtoparkTavaniUygula(decimal hamOtoparkUcreti, decimal cekiciUcreti, decimal? satisBedeli)
