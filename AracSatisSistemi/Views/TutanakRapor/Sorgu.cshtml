@@ -130,12 +130,15 @@
                 @{
                     // 1./2. Satış'ın henüz sonucu girilmemişse (Satislar'da o türe ait kayıt
                     // yoksa), dosyanın PLANLANMIŞ tarihi (Dosya.Satis1Tarihi/Satis2Tarihi) yine
-                    // de "Bekliyor" olarak gösterilir - aksi halde Sorgu'da bu tarih hiç
-                    // görünmüyordu (kullanıcı talebi).
+                    // de gösterilir - aksi halde Sorgu'da bu tarih hiç görünmüyordu (kullanıcı
+                    // talebi). Durum etiketi ise gerçeği yansıtır: dosya o aşamayı GERÇEKTEN
+                    // bekliyorsa "Bekliyor"; 1. Satış'ta araç zaten satılıp 2. Satış hiç
+                    // yapılmayacaksa (bkz. Dosya.Asama) "Gerçekleşmedi" - aksi halde (önceki
+                    // sürümde olduğu gibi) satılmış bir dosyada da yanlışlıkla "Bekliyor" yazardı.
                     var birinciKayit = Model.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.BirinciSatis);
                     var ikinciKayit = Model.Satislar.FirstOrDefault(s => s.SatisTuru == SatisTuru.IkinciSatis);
                 }
-                @if (birinciKayit == null && Model.Asama == Dosya.SurecAsamasi.BirinciSatisBekliyor)
+                @if (birinciKayit == null)
                 {
                     <tr class="table-light">
                         <td>1. Satış</td>
@@ -144,12 +147,22 @@
                         <td>-</td><td>-</td><td>-</td><td>-</td>
                     </tr>
                 }
-                else if (ikinciKayit == null && Model.Asama == Dosya.SurecAsamasi.IkinciSatisBekliyor)
+                @if (ikinciKayit == null && birinciKayit != null)
                 {
+                    var ikinciGerceklesecek = Model.Asama == Dosya.SurecAsamasi.IkinciSatisBekliyor;
                     <tr class="table-light">
                         <td>2. Satış</td>
                         <td>@Model.Satis2Tarihi.ToString("dd.MM.yyyy")</td>
-                        <td><span class="badge bg-warning text-dark">Bekliyor</span></td>
+                        <td>
+                            @if (ikinciGerceklesecek)
+                            {
+                                <span class="badge bg-warning text-dark">Bekliyor</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Gerçekleşmedi</span>
+                            }
+                        </td>
                         <td>-</td><td>-</td><td>-</td><td>-</td>
                     </tr>
                 }
