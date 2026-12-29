@@ -229,32 +229,6 @@ namespace AracSatisSistemi.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: /IptalIade/Kapat - Aktif bir dosyayı, vergi dairesinin satış işleminin
-        // tamamlandığına dair gönderdiği sonuç yazısının tarih/sayısı ile birlikte kapatır.
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Kapat(int dosyaId, DateTime? kapatmaVergiDairesiYaziTarihi, string? kapatmaVergiDairesiYaziSayisi)
-        {
-            var dosya = await _db.Dosyalar.Include(d => d.IptalIade).FirstOrDefaultAsync(d => d.Id == dosyaId);
-            if (dosya == null) return NotFound();
-
-            if (dosya.IptalIade == null)
-            {
-                dosya.IptalIade = new IptalIade { DosyaId = dosyaId, DosyaKapatildi = true };
-                _db.IptalIadeler.Add(dosya.IptalIade);
-            }
-            else
-            {
-                dosya.IptalIade.DosyaKapatildi = true;
-            }
-            dosya.IptalIade.KapatmaVergiDairesiYaziTarihi = kapatmaVergiDairesiYaziTarihi;
-            dosya.IptalIade.KapatmaVergiDairesiYaziSayisi = kapatmaVergiDairesiYaziSayisi;
-            dosya.Durum = DosyaDurumu.Kapandi;
-
-            await _db.SaveChangesAsync();
-            TempData["Basari"] = $"{dosya.DosyaNo} nolu dosya kapatıldı.";
-            return RedirectToAction(nameof(Index));
-        }
-
         // POST: /IptalIade/IslemDosyaNoIleGit - "Satış İptali / İadesi" hızlı formundan (bkz.
         // Views/IptalIade/Index.cshtml) dosya no girilerek doğrudan İşlem Yap ekranına gidiş.
         [HttpPost, ValidateAntiForgeryToken]
